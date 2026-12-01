@@ -1,0 +1,9 @@
+node_modules/
+dist/
+data/
+vibe_images/
+*.log
+.DS_Store
+.qoder/
+xcuserdata/
+*.xcuserstate

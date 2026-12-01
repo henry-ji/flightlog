@@ -1,0 +1,1425 @@
+/* ============ 航迹 FlightLog · 主逻辑 ============ */
+"use strict";
+
+const state = loadState();
+const settings = loadSettings();
+let currentView = "map";
+let editingId = null;
+let drawerFlightId = null;
+const hiddenAirlines = new Set();
+const logFilters = { q: "", airline: "", year: "", sort: "date-desc" };
+
+const $ = id => document.getElementById(id);
+const getAirports = () => ({ ...AIRPORTS, ...state.customAirports });
+
+function enrich(f) {
+  const aps = getAirports();
+  f.durationMin = flightDurationMin(f, aps);
+  f.distanceKm = flightDistanceKm(f, aps);
+  Object.assign(f, flightActuals(f, aps));
+  return f;
+}
+state.flights.forEach(enrich);
+
+/* ============ Toast ============ */
+function toast(msg, type = "info", action) {
+  const zone = $("toast-zone");
+  const el = document.createElement("div");
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span class="t-dot"></span><span>${esc(msg)}</span>`;
+  if (action) {
+    const btn = document.createElement("button");
+    btn.textContent = action.label;
+    btn.onclick = () => { action.fn(); dismiss(); };
+    el.appendChild(btn);
+  }
+  zone.appendChild(el);
+  const dismiss = () => {
+    el.classList.add("out");
+    setTimeout(() => el.remove(), 320);
+  };
+  setTimeout(dismiss, action ? 6500 : 4200);
+}
+
+/* ============ 视图切换 ============ */
+function switchView(view) {
+  currentView = view;
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === `view-${view}`));
+  if (view === "map") {
+    ensureMap();
+    setTimeout(() => map && map.invalidateSize(), 60);
+  }
+  if (view === "log") renderLog();
+  if (view === "stats") renderStatsView();
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => switchView(b.dataset.view)));
+
+/* ============ 地图 ============ */
+let map = null, routeLayer = null, airportLayer = null, baseLayer = null, labelLayer = null;
+let currentBase = "dark";
+let tileWarned = false;
+
+const BASEMAPS = {
+  dark: {
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    opts: { maxNativeZoom: 16, maxZoom: 19, attribution: "Esri, HERE, Garmin, &copy; OpenStreetMap" },
+    labels: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
+  },
+  satellite: {
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    opts: { maxNativeZoom: 19, maxZoom: 19, attribution: "Esri, Maxar, Earthstar Geographics" },
+    labels: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
+  },
+  streets: {
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+    opts: { maxNativeZoom: 19, maxZoom: 19, attribution: "Esri, HERE, Garmin, &copy; OpenStreetMap" }
+  }
+};
+
+let pinchSnapTimer = 0, lastWheelTs = 0;
+function onMapWheel(e) {
+  e.preventDefault();
+  const now = performance.now();
+  const gap = now - lastWheelTs;
+  lastWheelTs = now;
+  const point = map.mouseEventToContainerPoint(e);
+  if (e.ctrlKey) {
+    // 触控板捏合：浏览器以 ctrl+wheel 上报，临时取消 zoomSnap 获得连续缩放
+    map.options.zoomSnap = 0;
+    clearTimeout(pinchSnapTimer);
+    pinchSnapTimer = setTimeout(() => { map.options.zoomSnap = .5; }, 160);
+    const z = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), map.getZoom() - e.deltaY * .02));
+    map.setZoomAround(point, z, { animate: false });
+    return;
+  }
+  const trackpad = e.deltaMode === 0 &&
+    (e.deltaX !== 0 || !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 40 || gap < 60);
+  if (trackpad) {
+    const k = settings.panDir === "scroll" ? -1 : 1;
+    map.panBy([k * e.deltaX, k * e.deltaY], { animate: false });
+    const c = map.getCenter();
+    if (c.lng > 180 || c.lng < -180) {
+      map.setView([c.lat, ((c.lng + 180) % 360 + 360) % 360 - 180], map.getZoom(), { animate: false });
+    }
+  } else {
+    map.setZoomAround(point, map.getZoom() + (e.deltaY > 0 ? -1 : 1), { animate: false });
+  }
+}
+
+function ensureMap() {
+  if (map) return;
+  map = L.map("map", {
+    center: [32, 105], zoom: 3, minZoom: 1.5, maxZoom: 18, zoomSnap: .5,
+    zoomControl: false, scrollWheelZoom: false, worldCopyJump: true, attributionControl: true,
+    maxBounds: [[-85, -540], [85, 540]], maxBoundsViscosity: .6
+  });
+  map.getContainer().addEventListener("wheel", onMapWheel, { passive: false });
+  map.on("zoomend", renderMapRoutes);
+  map.on("resize", renderMapRoutes);
+  map.attributionControl.setPrefix(false);
+  L.control.zoom({ position: "topright" }).addTo(map);
+  routeLayer = L.layerGroup().addTo(map);
+  airportLayer = L.layerGroup().addTo(map);
+  setBasemap("dark");
+  syncAirlineVars();
+  renderMapRoutes();
+  renderHUD();
+  renderLegend();
+  fitAllRoutes(false);
+}
+
+function setBasemap(key) {
+  currentBase = key;
+  if (baseLayer) map.removeLayer(baseLayer);
+  if (labelLayer) { map.removeLayer(labelLayer); labelLayer = null; }
+  const b = BASEMAPS[key];
+  /* fadeAnimation:false —— 水平 pan 跨越 ±180° 时中心会跳回 360°，
+     若开启瓦片淡入，整幅底图会被当作新瓦片重新淡入而闪烁；关闭后相同瓦片瞬时替换，画面连续。 */
+  baseLayer = L.tileLayer(b.url, { ...b.opts, fadeAnimation: false });
+  baseLayer.on("tileerror", () => {
+    if (!tileWarned) {
+      tileWarned = true;
+      toast("部分底图瓦片加载失败（网络原因），可切换其他底图", "info");
+    }
+  });
+  baseLayer.addTo(map);
+  if (b.labels) {
+    labelLayer = L.tileLayer(b.labels, { maxNativeZoom: 16, maxZoom: 19, opacity: .9, fadeAnimation: false }).addTo(map);
+  }
+  document.querySelectorAll(".basemap-switch button").forEach(btn =>
+    btn.classList.toggle("active", btn.dataset.base === key));
+}
+document.querySelectorAll(".basemap-switch button").forEach(btn =>
+  btn.addEventListener("click", () => setBasemap(btn.dataset.base)));
+
+/* 墨卡托投影下跨赤道大圆几乎呈直线，故在大圆基础上叠加屏幕比例弧高；
+   弧高设上限，放大后收敛贴合真实航径。zoomend 时重算。
+   投影/反投影用不取整的 project/unproject，且采样间距随缩放自适应（~6px），
+   避免低缩放下像素网格量化噪声形成锯齿。 */
+function routeArcPoints(a, b) {
+  const z = map.getZoom();
+  const e0 = map.project(a, z), e1 = map.project(b, z);
+  const chord = Math.hypot(e1.x - e0.x, e1.y - e0.y);
+  const n = Math.max(24, Math.min(100, Math.round(chord / 6)));
+  const gc = greatCirclePoints(a, b, n);
+  const P = gc.map(p => map.project(p, z));
+  const dx = P[n].x - P[0].x, dy = P[n].y - P[0].y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) return gc;
+  let nx = dy / len, ny = -dx / len;
+  if (ny > 0) { nx = -nx; ny = -ny; }
+  const bow = Math.min(Math.max(len * .12, 5), 70);
+  return P.map((p, i) => {
+    const w = Math.sin(Math.PI * i / n) * bow;
+    return map.unproject(L.point(p.x + nx * w, p.y + ny * w), z);
+  });
+}
+
+/* 屏幕空间垂直偏移 px 像素，用于双主题色航司的平行双线 */
+function offsetArc(pts, px) {
+  const z = map.getZoom();
+  const P = pts.map(p => map.project(p, z));
+  return P.map((p, i) => {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    return map.unproject(L.point(p.x + (dy / len) * px, p.y - (dx / len) * px), z);
+  });
+}
+
+/* 合并航线悬停提示：平铺该起终点全部航班 */
+function placeTip(hit, ll) {
+  const t = hit.getTooltip(), el = t && t.getElement();
+  if (!el) return;
+  const cp = map.latLngToContainerPoint(ll), sz = map.getSize();
+  const h = el.offsetHeight, w = el.offsetWidth;
+  /* 卡片较多时提示框很高：顶部放不下就翻到光标下方，水平方向夹在视口内 */
+  const dir = cp.y - h - 14 >= 0 ? "top" : "bottom";
+  const half = w / 2 + 6;
+  let dx = 0;
+  if (cp.x - half < 0) dx = half - cp.x;
+  else if (cp.x + half > sz.x) dx = sz.x - half - cp.x;
+  t.options.direction = dir;
+  t.options.offset = [dx, dir === "bottom" ? 10 : -8];
+  t.update();
+}
+function routeTipHTML(a, b, flights) {
+  const fs = [...flights].sort((x, y) => x.date.localeCompare(y.date) || x.num.localeCompare(y.num));
+  const cards = fs.map(f => {
+    const al = airlineInfo(f.airline, f.airlineName);
+    const delay = f.arrDelayMin != null ? `<span class="tc-delay ${delayClass(f.arrDelayMin)}">${fmtDelay(f.arrDelayMin)}</span>` : "";
+    const ac = aircraftShort(f.aircraft);
+    const acChip = ac ? `<span class="tc-ac" title="${esc(f.aircraft)}">${esc(ac)}</span>` : "";
+    return `<div class="tip-card" style="--c:var(--al-${al.code}, ${al.color})">
+      <div class="tc-head">${airlineLogoHTML(al.code)}<b>${esc(f.num)}</b><span>${esc(f.date)}</span></div>
+      <div class="tc-meta${delay ? " has-delay" : ""}"><span class="tc-times">${esc(f.depTime || "--:--")} → ${esc(f.arrTime || "--:--")} · ${fmtDurationShort(f.durationMin)}</span>${delay}${acChip}</div>
+    </div>`;
+  }).join("");
+  return `<div class="tip-route"><b>${esc(a.code)} ⟶ ${esc(b.code)}</b><span>${esc(a.city)} → ${esc(b.city)} · ${fs.length} 段 · 单程 ${fmtKm(fs[0].distanceKm || 0)} km</span></div><div class="tip-grid">${cards}</div>`;
+}
+
+/* 航司色以 CSS 变量下发（--al-CODE / --al2-CODE）：取色器拖动只更新变量，
+   航迹/图例/日志/统计/抽屉全部即时换色，无需重建任何 DOM */
+function syncAirlineVars(code) {
+  const codes = code ? [code] : [...new Set([
+    ...Object.keys(AIRLINES), ...Object.keys(state.customAirlines || {}),
+    ...Object.keys(state.airlineColors || {}), ...Object.keys(state.airlineColors2 || {})])];
+  const root = document.documentElement.style;
+  for (const c of codes) {
+    const al = airlineInfo(c);
+    root.setProperty(`--al-${c}`, al.color);
+    root.setProperty(`--al2-${c}`, al.color2 || al.color);
+  }
+}
+
+function renderMapRoutes() {
+  if (!map) return;
+  routeLayer.clearLayers();
+  airportLayer.clearLayers();
+  const aps = getAirports();
+  const visits = {};
+
+  /* 极小比例下一屏可见多个世界：矢量不随底图自动平铺，故按 ±360° 渲染副本。
+     中心已回绕至 [-180,180]，副本数取 ceil(视口宽 / 2倍世界宽) 即可覆盖任意中心，与中心无关，pan 时无需重绘。 */
+  const worldWidthPx = 256 * Math.pow(2, map.getZoom());
+  const copies = Math.ceil(map.getSize().x / (2 * worldWidthPx));
+  const shift = (pts, k) => k === 0 ? pts : pts.map(p => L.latLng(p.lat, p.lng + 360 * k));
+
+  const pairs = {};
+  for (const f of state.flights) {
+    const a = aps[f.dep], b = aps[f.arr];
+    if (!a || !b) continue;
+    visits[f.dep] = (visits[f.dep] || 0) + 1;
+    visits[f.arr] = (visits[f.arr] || 0) + 1;
+    const al = airlineInfo(f.airline, f.airlineName);
+    if (hiddenAirlines.has(al.code)) continue;
+    const k = [f.dep, f.arr].sort().join("-");
+    const p = pairs[k] || (pairs[k] = { a, b, flights: [], counts: {} });
+    p.flights.push(f);
+    (p.counts[al.code] || (p.counts[al.code] = { al, n: 0 })).n++;
+  }
+
+  for (const { a, b, flights, counts } of Object.values(pairs)) {
+    const total = flights.length;
+    const order = Object.values(counts).sort((x, y) => y.n - x.n);
+    const base = routeArcPoints(a, b);
+    const z = map.getZoom();
+    const P = base.map(p => map.project(p, z));
+    let arcLen = 0;
+    for (let i = 1; i < P.length; i++) arcLen += Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y);
+    /* 比例交替交给 stroke-dasharray 原生重复：每航司一条路径（双色两条平行），路径数与缩放无关；
+       单元整除弧长保证总色长比精确等于航班数比；pathLength 归一化使平行双线色段边界对齐 */
+    const unit = arcLen / Math.max(1, Math.round(arcLen / 34));
+    const tip = routeTipHTML(a, b, flights);
+    for (let k = -copies; k <= copies; k++) {
+      const glow = L.polyline(shift(base, k), { color: order[0].al.color, weight: 9, opacity: .14, interactive: false, className: "route-glow" });
+      glow.addTo(routeLayer);
+      glow.getElement().style.stroke = `var(--al-${order[0].al.code}, ${order[0].al.color})`;
+      const dashes = [];
+      let off = 0;
+      const addLane = (pts, c, slot, len, w0, w1, o0) => {
+        /* noClip+smoothFactor:0 保证渲染长度==pathLength 基准：默认裁剪会把视口外路径截断，
+           使 dash 按 实际长/pathLength 缩放到亚像素，放大时双色混成一条淡线 */
+        const ly = L.polyline(shift(pts, k), {
+          color: slot === 2 ? c.al.color2 : c.al.color, weight: w0, opacity: o0, interactive: false, className: "route-line",
+          dashArray: `${len} ${unit - len}`, dashOffset: -off, noClip: true, smoothFactor: 0
+        });
+        ly.addTo(routeLayer);
+        const el = ly.getElement();
+        el.setAttribute("pathLength", arcLen);
+        el.style.stroke = slot === 2 ? `var(--al2-${c.al.code}, ${c.al.color2})` : `var(--al-${c.al.code}, ${c.al.color})`;
+        dashes.push({ ly, w0, w1, o0 });
+      };
+      for (const c of order) {
+        const len = (c.n / total) * unit;
+        /* 双主题色：两条紧挨平行线（屏幕空间 ±1.2px）；单色线宽 = 双色总宽，合并航线粗细统一 */
+        if (c.al.color2) {
+          addLane(offsetArc(base, -1.2), c, 1, len, 2.4, 3.4, .9);
+          addLane(offsetArc(base, 1.2), c, 2, len, 2.4, 3.4, .9);
+        } else {
+          addLane(base, c, 1, len, 4.8, 6.8, .88);
+        }
+        off += len;
+      }
+      /* 透明宽命中线承载悬停/点击：pointer-events:stroke 见 styles.css，避免色段交界处提示框闪烁 */
+      const hit = L.polyline(shift(base, k), { color: "#fff", weight: 12, opacity: 0, className: "route-hit" });
+      hit.bindTooltip(tip, { sticky: true, className: "flight-tip tip-multi", direction: "top", offset: [0, -8] });
+      hit.on("mouseover", e => { dashes.forEach(d => d.ly.setStyle({ weight: d.w1, opacity: 1 })); glow.setStyle({ opacity: .3 }); placeTip(hit, e.latlng); });
+      hit.on("mousemove", e => placeTip(hit, e.latlng));
+      hit.on("mouseout", () => { dashes.forEach(d => d.ly.setStyle({ weight: d.w0, opacity: d.o0 })); glow.setStyle({ opacity: .14 }); });
+      hit.on("click", () => { switchView("log"); $("log-search").value = a.code; logFilters.q = a.code; renderLog(); });
+      hit.addTo(routeLayer);
+    }
+  }
+
+  for (const [code, count] of Object.entries(visits)) {
+    const ap = aps[code];
+    if (!ap) continue;
+    const size = Math.min(8 + count * 2.2, 20);
+    const tip = `<b>${esc(code)}</b> · ${esc(ap.city)}<br><span class="tip-sub">${esc(ap.name)} · 起降 ${count} 次</span>`;
+    for (let k = -copies; k <= copies; k++) {
+      const marker = L.marker([ap.lat, ap.lon + 360 * k], {
+        icon: L.divIcon({
+          className: "ap-dot",
+          html: `<div class="ap-ring"></div><div class="ap-core"></div>`,
+          iconSize: [size, size], iconAnchor: [size / 2, size / 2]
+        })
+      });
+      marker.bindTooltip(tip, { className: "flight-tip", direction: "top", offset: [0, -6] });
+      marker.on("click", () => {
+        switchView("log");
+        $("log-search").value = code;
+        logFilters.q = code;
+        renderLog();
+      });
+      marker.addTo(airportLayer);
+    }
+  }
+}
+
+function allRouteBounds() {
+  const aps = getAirports();
+  const pts = [];
+  for (const f of state.flights) {
+    const a = aps[f.dep], b = aps[f.arr];
+    if (a && b) pts.push([a.lat, a.lon], [b.lat, b.lon]);
+  }
+  return pts.length ? L.latLngBounds(pts) : null;
+}
+function fitAllRoutes(animate = true) {
+  const b = allRouteBounds();
+  if (b) map.fitBounds(b, { padding: [46, 46], animate });
+}
+$("btn-fit").addEventListener("click", () => fitAllRoutes(true));
+
+function renderHUD() {
+  const totalKm = state.flights.reduce((s, f) => s + (f.distanceKm || 0), 0);
+  const totalMin = state.flights.reduce((s, f) => s + (f.durationMin || 0), 0);
+  $("map-hud").innerHTML = `
+    <div class="hud-chip"><span class="hud-num">${state.flights.length}</span><span class="hud-lab">段航程</span></div>
+    <div class="hud-chip"><span class="hud-num">${fmtKm(totalKm)}</span><span class="hud-lab">总距离 KM</span></div>
+    <div class="hud-chip"><span class="hud-num">${(totalMin / 60).toFixed(1)}</span><span class="hud-lab">总时长 H</span></div>`;
+}
+
+function renderLegend() {
+  const counts = {};
+  for (const f of state.flights) {
+    const al = airlineInfo(f.airline, f.airlineName);
+    counts[al.code] = counts[al.code] || { ...al, n: 0 };
+    counts[al.code].n++;
+  }
+  const list = Object.values(counts).sort((a, b) => b.n - a.n);
+  $("map-legend").innerHTML = list.map(al => `
+    <button class="legend-chip ${hiddenAirlines.has(al.code) ? "off" : ""}" data-al="${esc(al.code)}" style="--c:var(--al-${al.code}, ${al.color});--c2:var(--al2-${al.code}, ${al.color2 || al.color})" title="点击显示/隐藏该航司航线">
+      <i></i>${esc(al.short)}<small>${al.n}</small>
+    </button>`).join("");
+  document.querySelectorAll(".legend-chip").forEach(chip => chip.addEventListener("click", () => {
+    const code = chip.dataset.al;
+    hiddenAirlines.has(code) ? hiddenAirlines.delete(code) : hiddenAirlines.add(code);
+    chip.classList.toggle("off", hiddenAirlines.has(code));
+    renderMapRoutes();
+  }));
+}
+
+/* ============ 日志列表 ============ */
+function cabinClass(cabin) {
+  if (cabin === "商务舱") return "biz";
+  if (cabin === "头等舱") return "first";
+  if (cabin === "超级经济舱") return "prem";
+  return "";
+}
+function arcSVG(al) {
+  const c = `var(--al-${al.code}, ${al.color})`;
+  return `<svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M3 20 Q50 -6 97 20" fill="none" style="stroke:${c}" stroke-width="1.4" stroke-dasharray="4 4" opacity=".75" vector-effect="non-scaling-stroke"/>
+    <circle cx="3" cy="20" r="2.2" style="fill:${c}"/><circle cx="97" cy="20" r="2.2" style="fill:${c}"/></svg>`;
+}
+
+function filteredFlights() {
+  const aps = getAirports();
+  let list = state.flights.slice();
+  const q = logFilters.q.trim().toLowerCase();
+  if (q) {
+    list = list.filter(f => {
+      const al = airlineInfo(f.airline, f.airlineName);
+      const da = aps[f.dep], aa = aps[f.arr];
+      const hay = [f.num, f.airline, al.name, al.short, f.dep, f.arr, f.aircraft, f.reg, f.note, f.seat,
+        da ? da.city + da.name : "", aa ? aa.city + aa.name : ""].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+  }
+  if (logFilters.airline) list = list.filter(f => airlineInfo(f.airline, f.airlineName).name === logFilters.airline);
+  if (logFilters.year) list = list.filter(f => f.date.startsWith(logFilters.year));
+  const cmp = {
+    "date-desc": (a, b) => b.date.localeCompare(a.date) || (b.depTime || "").localeCompare(a.depTime || ""),
+    "date-asc": (a, b) => a.date.localeCompare(b.date) || (a.depTime || "").localeCompare(b.depTime || ""),
+    "dur-desc": (a, b) => (b.durationMin || 0) - (a.durationMin || 0),
+    "dist-desc": (a, b) => (b.distanceKm || 0) - (a.distanceKm || 0)
+  }[logFilters.sort];
+  return list.sort(cmp);
+}
+
+function renderLogToolbarOptions() {
+  const airlineSel = $("log-airline"), yearSel = $("log-year");
+  const alNames = [...new Set(state.flights.map(f => airlineInfo(f.airline, f.airlineName).name))].sort();
+  const years = [...new Set(state.flights.map(f => f.date.slice(0, 4)))].sort().reverse();
+  airlineSel.innerHTML = `<option value="">全部航空公司</option>` + alNames.map(n =>
+    `<option ${logFilters.airline === n ? "selected" : ""}>${esc(n)}</option>`).join("");
+  yearSel.innerHTML = `<option value="">全部年份</option>` + years.map(y =>
+    `<option ${logFilters.year === y ? "selected" : ""}>${y} 年</option>`).join("");
+}
+
+function renderLog() {
+  renderLogToolbarOptions();
+  const aps = getAirports();
+  const list = filteredFlights();
+  $("log-count").textContent = `${list.length} / ${state.flights.length} 段`;
+  const root = $("flight-list");
+  if (!list.length) {
+    root.innerHTML = `<div class="empty-state"><div class="empty-icon">✈</div><h3>${state.flights.length ? "没有匹配的航班" : "还没有飞行记录"}</h3><p>${state.flights.length ? "换个关键词或筛选条件试试。" : "点击右上角「记录航班」，开启你的航迹。"}</p></div>`;
+    return;
+  }
+  root.innerHTML = list.map((f, i) => {
+    const al = airlineInfo(f.airline, f.airlineName);
+    const da = aps[f.dep], aa = aps[f.arr];
+    const [y, m, d] = f.date.split("-");
+    return `<article class="flight-row" data-id="${esc(f.id)}" style="--c:var(--al-${al.code}, ${al.color});animation-delay:${Math.min(i * 45, 420)}ms" tabindex="0" role="button" aria-label="查看 ${esc(f.num)} 详情">
+      <div class="fr-date"><b>${+d}</b><span>${y}-${m}</span><em>${weekdayCN(f.date)}</em></div>
+      <div class="fr-flight">
+        <span class="fr-numline">${airlineLogoHTML(f.airline)}<span class="fr-num">${esc(f.num)}</span></span>
+        <span class="airline-chip"><i style="--c:var(--al-${al.code}, ${al.color})"></i>${esc(al.short)}</span>
+      </div>
+      <div class="fr-route">
+        <div class="fr-ap"><b>${esc(f.dep)}</b><span>${esc(da ? da.city : "未知机场")}</span></div>
+        <div class="fr-arc">${arcSVG(al)}</div>
+        <div class="fr-ap arr"><b>${esc(f.arr)}</b><span>${esc(aa ? aa.city : "未知机场")}</span></div>
+      </div>
+      <div class="fr-meta"><b>${esc(f.aircraft || "—")}</b><span class="mono">${esc(f.reg || "")}</span><span class="cabin-tag ${cabinClass(f.cabin)}">${esc(f.cabin || "经济舱")}</span></div>
+      <div class="fr-nums"><span class="dur">${fmtDurationShort(f.durationMin)}</span><span class="dist">${fmtKm(f.distanceKm)} km</span>${f.arrDelayMin != null ? `<span class="delay-tag ${delayClass(f.arrDelayMin)}">${fmtDelay(f.arrDelayMin)}</span>` : ""}</div>
+      <span class="fr-caret">›</span>
+    </article>`;
+  }).join("");
+  root.querySelectorAll(".flight-row").forEach(row => {
+    row.addEventListener("click", () => openDrawer(row.dataset.id));
+    row.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDrawer(row.dataset.id); } });
+  });
+}
+
+$("log-search").addEventListener("input", e => { logFilters.q = e.target.value; renderLog(); });
+$("log-airline").addEventListener("change", e => { logFilters.airline = e.target.value; renderLog(); });
+$("log-year").addEventListener("change", e => { logFilters.year = e.target.value.replace(" 年", ""); renderLog(); });
+$("log-sort").addEventListener("change", e => { logFilters.sort = e.target.value; renderLog(); });
+
+/* ============ 统计 ============ */
+function renderStatsView() {
+  $("stats-root").innerHTML = renderStats(state.flights, getAirports());
+}
+
+/* ============ 详情抽屉 ============ */
+function arrDayOffset(f, aps) {
+  const da = aps[f.dep], aa = aps[f.arr];
+  if (!da || !aa) return 0;
+  const depUTC = localToUTC(f.date, f.depTime, da.tz);
+  let arrUTC = localToUTC(f.date, f.arrTime, aa.tz);
+  if (isNaN(depUTC) || isNaN(arrUTC)) return 0;
+  while (arrUTC <= depUTC) arrUTC += 86400000;
+  const depLocal = Date.parse(`${f.date}T${f.depTime}:00Z`);
+  const arrOff = typeof aa.tz === "number" ? aa.tz * 60 : tzOffsetMinutes(aa.tz, arrUTC);
+  const arrLocal = arrUTC + arrOff * 60000;
+  return Math.round((Math.floor(arrLocal / 86400000) - Math.floor(depLocal / 86400000)));
+}
+
+function openDrawer(id) {
+  const f = state.flights.find(x => x.id === id);
+  if (!f) return;
+  drawerFlightId = id;
+  const aps = getAirports();
+  const al = airlineInfo(f.airline, f.airlineName);
+  const da = aps[f.dep], aa = aps[f.arr];
+  const dayOff = arrDayOffset(f, aps);
+  const drawer = $("drawer");
+  drawer.innerHTML = `
+    <div class="drawer-band ${al.color2 ? "dual" : ""}" style="--c:var(--al-${al.code}, ${al.color});--c2:var(--al2-${al.code}, ${al.color2 || al.color})"></div>
+    <div class="drawer-inner" style="--c:var(--al-${al.code}, ${al.color})">
+      <div class="drawer-top">
+        <div>
+          <div class="drawer-flight">${airlineLogoHTML(f.airline)}${esc(f.num)}</div>
+          <div class="drawer-airline">${esc(al.name)}${al.code && al.code !== al.name ? " · " + esc(al.code) : ""}</div>
+        </div>
+        <button class="btn-icon" id="drawer-close" aria-label="关闭">✕</button>
+      </div>
+      <div class="drawer-date">${fmtDateCN(f.date)} · ${weekdayCN(f.date)}</div>
+      <div class="drawer-route">
+        <div class="dr-ap"><b>${esc(f.dep)}</b><span>${esc(da ? da.city : "未知机场")}</span><small>${esc(da ? da.name : "")}</small></div>
+        <div class="dr-arc">
+          <svg viewBox="0 0 100 44" preserveAspectRatio="none" aria-hidden="true">
+            ${al.color2 ? `<path d="M5 38 Q50 -12 95 38" transform="translate(0 -1.2)" fill="none" style="stroke:var(--al-${al.code}, ${al.color})" stroke-width="1.4" stroke-dasharray="5 5" opacity=".85" vector-effect="non-scaling-stroke"/>
+            <path d="M5 38 Q50 -12 95 38" transform="translate(0 1.2)" fill="none" style="stroke:var(--al2-${al.code}, ${al.color2})" stroke-width="1.4" stroke-dasharray="5 5" opacity=".85" vector-effect="non-scaling-stroke"/>` : `<path d="M5 38 Q50 -12 95 38" fill="none" style="stroke:var(--al-${al.code}, ${al.color})" stroke-width="2.8" stroke-dasharray="5 5" opacity=".85" vector-effect="non-scaling-stroke"/>`}
+            <circle cx="5" cy="38" r="2.6" style="fill:var(--al-${al.code}, ${al.color})"/><circle cx="95" cy="38" r="2.6" style="fill:var(--al2-${al.code}, ${al.color2 || al.color})"/>
+          </svg>
+        </div>
+        <div class="dr-ap arr"><b>${esc(f.arr)}</b><span>${esc(aa ? aa.city : "未知机场")}</span><small>${esc(aa ? aa.name : "")}</small></div>
+      </div>
+      <div class="drawer-times">
+        <div>${esc(f.depTime || "—")}<small>计划起飞 · 当地 ${da ? fmtUTCOffset(da.tz, f.date) : ""}</small>
+          ${f.depTimeAct ? `<span class="act-line ${delayClass(f.depDelayMin)}">实际 ${esc(f.depTimeAct)} · ${fmtDelay(f.depDelayMin)}</span>` : ""}</div>
+        <div class="arr">${esc(f.arrTime || "—")}${dayOff > 0 ? `<sup style="color:var(--amber)"> +${dayOff}天</sup>` : ""}<small>计划到达 · 当地 ${aa ? fmtUTCOffset(aa.tz, f.date) : ""}</small>
+          ${f.arrTimeAct ? `<span class="act-line ${delayClass(f.arrDelayMin)}">实际 ${esc(f.arrTimeAct)} · ${fmtDelay(f.arrDelayMin)}</span>` : ""}</div>
+      </div>
+      <div class="drawer-chips">
+        <div class="d-chip amber"><b>${fmtDuration(f.durationMin)}</b>计划时长</div>
+        ${f.actualDurationMin != null ? `<div class="d-chip magenta"><b>${fmtDuration(f.actualDurationMin)}</b>实际时长</div>` : ""}
+        <div class="d-chip green"><b>${fmtKm(f.distanceKm)} km</b>大圆距离</div>
+        <div class="d-chip"><b>${esc(f.cabin || "经济舱")}</b>${f.seat ? "座位 " + esc(f.seat) : "舱位"}</div>
+      </div>
+      <div class="drawer-fields">
+        <div class="df"><span>机型</span><b>${esc(f.aircraft || "—")}</b></div>
+        <div class="df"><span>机号</span><b>${esc(f.reg || "—")}</b></div>
+        <div class="df"><span>出发国家/地区</span><b>${esc(da ? da.country : "—")}</b></div>
+        <div class="df"><span>到达国家/地区</span><b>${esc(aa ? aa.country : "—")}</b></div>
+      </div>
+      ${f.note ? `<div class="drawer-note">${esc(f.note)}</div>` : ""}
+      <div class="drawer-actions">
+        <button class="btn-accent" id="drawer-map">在地图上查看</button>
+        <button class="btn-ghost" id="drawer-edit">编辑</button>
+        <button class="btn-danger" id="drawer-del">删除</button>
+      </div>
+    </div>`;
+  drawer.classList.add("show");
+  $("drawer-scrim").classList.add("show");
+  $("drawer-close").onclick = closeDrawer;
+  $("drawer-edit").onclick = () => { closeDrawer(); openFlightModal(f.id); };
+  $("drawer-del").onclick = () => deleteFlight(f.id);
+  $("drawer-map").onclick = () => {
+    closeDrawer();
+    switchView("map");
+    const a = aps[f.dep], b = aps[f.arr];
+    if (a && b) {
+      setTimeout(() => map.fitBounds(L.latLngBounds(greatCirclePoints(a, b, 40)), { padding: [70, 70] }), 120);
+    } else {
+      toast("该航段缺少机场坐标，无法在地图上定位", "error");
+    }
+  };
+}
+function closeDrawer() {
+  $("drawer").classList.remove("show");
+  $("drawer-scrim").classList.remove("show");
+  drawerFlightId = null;
+}
+$("drawer-scrim").addEventListener("click", closeDrawer);
+
+function deleteFlight(id) {
+  const idx = state.flights.findIndex(f => f.id === id);
+  if (idx < 0) return;
+  const [removed] = state.flights.splice(idx, 1);
+  state.deleted = state.deleted || {};
+  state.deleted[id] = new Date().toISOString();
+  saveState(state);
+  closeDrawer();
+  renderAll();
+  toast(`已删除 ${removed.num} · ${removed.dep}→${removed.arr}`, "success", {
+    label: "撤销",
+    fn: () => {
+      delete state.deleted[id];
+      removed.updatedAt = new Date().toISOString();
+      state.flights.splice(Math.min(idx, state.flights.length), 0, removed);
+      saveState(state);
+      renderAll();
+      toast("已恢复该航段", "info");
+    }
+  });
+}
+
+/* ============ 记录 / 编辑弹窗 ============ */
+function openFlightModal(id = null) {
+  editingId = id;
+  const f = id ? state.flights.find(x => x.id === id) : null;
+  $("flight-modal-title").textContent = f ? `编辑航班 · ${f.num}` : "记录航班";
+  $("btn-save-flight").textContent = f ? "保存修改" : "保存航段";
+  $("lookup-status").className = "lookup-status";
+  $("lookup-status").textContent = "";
+  const today = new Date().toISOString().slice(0, 10);
+  $("lk-num").value = f ? f.num : "";
+  $("lk-date").value = f ? f.date : today;
+  updateLookupSrc();
+  $("f-num").value = f ? f.num : "";
+  $("f-date").value = f ? f.date : today;
+  const al = f ? airlineInfo(f.airline, f.airlineName) : null;
+  const alDb = getAirlines();
+  $("f-airline").value = f ? (alDb[f.airline] ? `${f.airline} · ${alDb[f.airline].name}` : (f.airlineName || f.airline)) : "";
+  alPanelCode = null;
+  updateAirlinePanel();
+  renderThemeRow();
+  $("f-aircraft").value = f ? f.aircraft || "" : "";
+  $("f-reg").value = f ? f.reg || "" : "";
+  $("f-cabin").value = f && f.cabin ? f.cabin : "经济舱";
+  $("f-dep").value = f ? f.dep : "";
+  $("f-arr").value = f ? f.arr : "";
+  $("f-deptime").value = f ? f.depTime || "" : "";
+  $("f-arrtime").value = f ? f.arrTime || "" : "";
+  $("f-deptime-act").value = f ? f.depTimeAct || "" : "";
+  $("f-arrtime-act").value = f ? f.arrTimeAct || "" : "";
+  $("f-seat").value = f ? f.seat || "" : "";
+  $("f-note").value = f ? f.note || "" : "";
+  for (const side of ["dep", "arr"]) {
+    const code = f ? f[side] : "";
+    const custom = state.customAirports[code];
+    $(`f-${side}-name`).value = custom ? custom.name : "";
+    $(`f-${side}-lat`).value = custom ? custom.lat : "";
+    $(`f-${side}-lon`).value = custom ? custom.lon : "";
+    $(`f-${side}-tz`).value = custom ? custom.tz : "";
+    updateCustomVisibility(side);
+    $(`ac-${side}`).classList.remove("show");
+  }
+  updatePreview();
+  $("flight-modal").classList.add("show");
+  setTimeout(() => $(f ? "f-num" : "lk-num").focus(), 80);
+}
+function closeModal(id) { $(id).classList.remove("show"); }
+document.querySelectorAll("[data-close]").forEach(btn => btn.addEventListener("click", () => closeModal(btn.dataset.close)));
+document.querySelectorAll(".modal-wrap").forEach(wrap => wrap.addEventListener("mousedown", e => {
+  if (e.target === wrap) wrap.classList.remove("show");
+}));
+$("btn-add").addEventListener("click", () => openFlightModal());
+
+/* 航空公司 datalist 与自定义航司 */
+const getAirlines = () => ({ ...AIRLINES, ...state.customAirlines });
+function renderAirlineList() {
+  $("airline-list").innerHTML = Object.entries(getAirlines()).map(([code, a]) =>
+    `<option value="${code} · ${a.name}">`).join("");
+}
+renderAirlineList();
+
+function parseAirlineInput(v) {
+  const s = (v || "").trim();
+  if (!s) return { code: "", name: "" };
+  const db = getAirlines();
+  const m = s.match(/^([A-Za-z0-9]{2})\s*[·\-—]?\s*(.*)$/);
+  if (m && db[m[1].toUpperCase()]) return { code: m[1].toUpperCase(), name: db[m[1].toUpperCase()].name };
+  const up = s.toUpperCase();
+  if (db[up]) return { code: up, name: db[up].name };
+  for (const [code, a] of Object.entries(db)) {
+    if (a.name === s || a.short === s) return { code, name: a.name };
+  }
+  if (m) return { code: m[1].toUpperCase(), name: m[2] || m[1].toUpperCase() };
+  return { code: s.slice(0, 2).toUpperCase(), name: s };
+}
+
+let alPanelCode = null;
+function selectAlColor(color) {
+  $("custom-al").dataset.color = color;
+  document.querySelectorAll(".al-swatch").forEach(b => b.classList.toggle("active", b.dataset.color === color));
+  $("al-color-custom").value = color;
+}
+function updateAirlinePanel() {
+  const panel = $("custom-al");
+  const raw = $("f-airline").value.trim();
+  const { code, name } = parseAirlineInput(raw);
+  const db = getAirlines();
+  const existingKey = code && state.customAirlines[code] ? code : null;
+  if (!raw || (db[code] && !existingKey)) {
+    panel.hidden = true;
+    alPanelCode = null;
+    return;
+  }
+  panel.hidden = false;
+  const existing = existingKey ? state.customAirlines[existingKey] : null;
+  const legacy = existingKey && !IATA_RE.test(existingKey);
+  $("al-tip").textContent = legacy
+    ? `「${existing.name}」已收录但缺少二字码，补充后更新（既有记录将一并修正）：`
+    : existing
+      ? `已收录的自定义航司 ${existingKey}，可修改后更新：`
+      : `未收录的航空公司${IATA_RE.test(code) ? " " + code : ""}，请补充二字码后收录：`;
+  $("btn-add-airline").textContent = existing ? "更新航司" : "收录航司";
+  const panelKey = existingKey || code;
+  if (alPanelCode !== panelKey) {
+    alPanelCode = panelKey;
+    $("f-al-code").value = IATA_RE.test(code) ? code : "";
+    $("f-al-name").value = existing ? existing.name : (name && name !== code ? name : "");
+    $("f-al-short").value = existing && existing.short !== existing.name ? existing.short : "";
+    selectAlColor(existing ? existing.color : airlineInfo(code, name).color);
+  }
+}
+$("al-colors").innerHTML = FALLBACK_COLORS.map(c =>
+  `<button type="button" class="al-swatch" data-color="${c}" style="--c:${c}" title="${c}"></button>`).join("") +
+  `<input type="color" id="al-color-custom" class="al-color-custom" value="#38e1ff" title="自定义颜色">`;
+document.querySelectorAll(".al-swatch").forEach(b =>
+  b.addEventListener("click", () => selectAlColor(b.dataset.color)));
+$("al-color-custom").addEventListener("input", e => selectAlColor(e.target.value));
+
+/* 航司主题色：至多两个，覆盖该航司的航迹/徽标颜色，持久化于 state.airlineColors / airlineColors2。
+   双主题色航司的航迹段渲染为两条紧挨的平行线（见 renderMapRoutes）。 */
+let themeRowCode = null;
+function themeSwatchesHTML(cur, customId) {
+  return FALLBACK_COLORS.map(c =>
+    `<button type="button" class="al-swatch ${c === cur ? "active" : ""}" data-color="${c}" style="--c:${c}" title="${c}"></button>`).join("") +
+    `<input type="color" id="${customId}" class="al-color-custom" value="${cur}" title="自定义颜色">`;
+}
+function renderThemeRow() {
+  const row = $("theme-row");
+  const { code } = parseAirlineInput($("f-airline").value);
+  if (!code) { row.hidden = true; themeRowCode = null; return; }
+  row.hidden = false;
+  themeRowCode = code;
+  const cur = airlineInfo(code).color;
+  const cur2 = (state.airlineColors2 || {})[code] || null;
+  $("theme-colors").innerHTML = themeSwatchesHTML(cur, "theme-color-custom");
+  $("theme-second").innerHTML = cur2
+    ? `<span class="theme-lab">副色</span><div class="al-colors" id="theme-colors2">${themeSwatchesHTML(cur2, "theme-color2-custom")}</div>
+       <button type="button" class="btn-ghost theme-reset" id="btn-second-remove">移除副色</button>`
+    : `<button type="button" class="btn-ghost theme-reset" id="btn-second-add">＋ 副色</button>`;
+  $("btn-theme-reset").hidden = !state.airlineColors[code] && !cur2;
+}
+function setThemeColor(color) {
+  if (!themeRowCode) return;
+  state.airlineColors[themeRowCode] = color;
+  saveState(state);
+  refreshThemeRow();
+  syncAirlineVars(themeRowCode);
+}
+function setThemeColor2(color) {
+  if (!themeRowCode) return;
+  const had = !!(state.airlineColors2 || {})[themeRowCode];
+  state.airlineColors2[themeRowCode] = color;
+  saveState(state);
+  /* 取色器 input 期间不能重建 DOM：原生色盘依附于 input 节点，重建会使其立即收起 */
+  if (had) {
+    refreshThemeRow();
+    syncAirlineVars(themeRowCode);
+  } else {
+    renderThemeRow();
+    renderAll();
+  }
+}
+/* 原位刷新选中态/取色器值，保留 input 节点（系统色盘保持打开，直到用户点击空白处） */
+function refreshThemeRow() {
+  if (!themeRowCode) return;
+  const cur = airlineInfo(themeRowCode).color;
+  const cur2 = (state.airlineColors2 || {})[themeRowCode] || null;
+  const sync = (root, c) => {
+    root.querySelectorAll(".al-swatch").forEach(b => b.classList.toggle("active", b.dataset.color === c));
+    const picker = root.querySelector(".al-color-custom");
+    if (picker && picker.value !== c) picker.value = c;
+  };
+  sync($("theme-colors"), cur);
+  if (cur2) sync($("theme-second"), cur2);
+  $("btn-theme-reset").hidden = !state.airlineColors[themeRowCode] && !cur2;
+}
+$("theme-colors").addEventListener("click", e => {
+  const b = e.target.closest(".al-swatch");
+  if (b) setThemeColor(b.dataset.color);
+});
+$("theme-colors").addEventListener("input", e => {
+  if (e.target.id === "theme-color-custom") setThemeColor(e.target.value);
+});
+$("theme-second").addEventListener("click", e => {
+  if (!themeRowCode) return;
+  const sw = e.target.closest(".al-swatch");
+  if (sw) { setThemeColor2(sw.dataset.color); return; }
+  if (e.target.closest("#btn-second-add")) {
+    setThemeColor2(airlineInfo(themeRowCode).color === "#ff5d6c" ? "#38e1ff" : "#ff5d6c");
+    return;
+  }
+  if (e.target.closest("#btn-second-remove")) {
+    delete state.airlineColors2[themeRowCode];
+    saveState(state);
+    renderThemeRow();
+    renderAll();
+  }
+});
+$("theme-second").addEventListener("input", e => {
+  if (e.target.id === "theme-color2-custom") setThemeColor2(e.target.value);
+});
+$("btn-theme-reset").addEventListener("click", () => {
+  if (!themeRowCode) return;
+  delete state.airlineColors[themeRowCode];
+  delete state.airlineColors2[themeRowCode];
+  saveState(state);
+  renderThemeRow();
+  renderAll();
+});
+
+$("f-airline").addEventListener("input", () => { updateAirlinePanel(); renderThemeRow(); updatePreview(); });
+$("f-al-code").addEventListener("input", e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); });
+const IATA_RE = /^[A-Z0-9]{2}$/;
+$("btn-add-airline").addEventListener("click", () => {
+  const legacyKey = alPanelCode;
+  const code = $("f-al-code").value.trim().toUpperCase();
+  if (!IATA_RE.test(code)) { toast("请填写两位字母或数字的二字码（如 JQ、3U）", "error"); $("f-al-code").focus(); return; }
+  if (AIRLINES[code]) { toast(`二字码 ${code} 已内置，无需收录`, "error"); return; }
+  const name = $("f-al-name").value.trim();
+  if (!name) { toast("请填写航司名称", "error"); $("f-al-name").focus(); return; }
+  const short = $("f-al-short").value.trim() || name;
+  const color = $("custom-al").dataset.color || airlineInfo(code, name).color;
+  const isUpdate = !!state.customAirlines[code] || (legacyKey && legacyKey !== code && !!state.customAirlines[legacyKey]);
+  if (legacyKey && legacyKey !== code && state.customAirlines[legacyKey]) {
+    delete state.customAirlines[legacyKey];
+    for (const f of state.flights) {
+      if (f.airline === legacyKey) { f.airline = code; f.airlineName = name; }
+    }
+  }
+  state.customAirlines[code] = { ...(state.customAirlines[code] || {}), name, short, color, custom: true };
+  saveState(state);
+  renderAirlineList();
+  renderAll();
+  const logoReq = NATIVE
+    ? fetchLogoNative(code)
+    : fetch("/api/logo-fetch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code })
+    }).then(r => r.json());
+  logoReq.then(r => {
+    if (r.ok && r.logo) {
+      state.customAirlines[code] = { ...state.customAirlines[code], logo: r.logo };
+      saveState(state);
+    }
+    if (r.ok && !r.cached) {
+      renderAll();
+      if (drawerFlightId) openDrawer(drawerFlightId);
+    }
+  }).catch(() => { /* 无 logo 时保留二字码徽标 */ });
+  $("f-airline").value = `${code} · ${name}`;
+  $("custom-al").hidden = true;
+  alPanelCode = null;
+  renderThemeRow();
+  updatePreview();
+  toast(`${isUpdate ? "已更新" : "已收录"} ${code} · ${name}`, "success");
+});
+
+/* 机场自动补全 */
+function searchAirports(q) {
+  const s = q.trim().toUpperCase();
+  if (!s) return [];
+  const all = { ...AIRPORTS, ...state.customAirports };
+  const out = [];
+  for (const ap of Object.values(all)) {
+    if (ap.code.startsWith(s) || ap.city.toUpperCase().includes(s) || ap.name.toUpperCase().includes(s) || ap.code === s) out.push(ap);
+    if (out.length >= 40) break;
+  }
+  out.sort((a, b) => (b.code.startsWith(s) ? 1 : 0) - (a.code.startsWith(s) ? 1 : 0) || a.code.localeCompare(b.code));
+  return out.slice(0, 8);
+}
+
+function setupAutocomplete(side) {
+  const input = $(`f-${side}`), drop = $(`ac-${side}`);
+  let hl = -1;
+  const hide = () => { drop.classList.remove("show"); hl = -1; };
+  const show = () => {
+    const matches = searchAirports(input.value);
+    if (!matches.length || input.value.trim().length === 0) { hide(); return; }
+    if (matches.length === 1 && matches[0].code === input.value.trim().toUpperCase()) { hide(); return; }
+    drop.innerHTML = matches.map((ap, i) => `
+      <div class="ac-item" data-code="${esc(ap.code)}" data-i="${i}">
+        <b>${esc(ap.code)}</b><span>${esc(ap.city)} · ${esc(ap.name)}</span><small>${esc(ap.country)}</small>
+      </div>`).join("");
+    drop.classList.add("show");
+    drop.querySelectorAll(".ac-item").forEach(item => item.addEventListener("mousedown", e => {
+      e.preventDefault();
+      input.value = item.dataset.code;
+      hide();
+      updateCustomVisibility(side);
+      updatePreview();
+    }));
+  };
+  input.addEventListener("input", () => { show(); updateCustomVisibility(side); updatePreview(); });
+  input.addEventListener("focus", show);
+  input.addEventListener("blur", () => setTimeout(hide, 120));
+  input.addEventListener("keydown", e => {
+    const items = drop.querySelectorAll(".ac-item");
+    if (!drop.classList.contains("show") || !items.length) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); hl = (hl + 1) % items.length; }
+    else if (e.key === "ArrowUp") { e.preventDefault(); hl = (hl - 1 + items.length) % items.length; }
+    else if (e.key === "Enter" && hl >= 0) {
+      e.preventDefault();
+      input.value = items[hl].dataset.code;
+      hide(); updateCustomVisibility(side); updatePreview();
+      return;
+    } else if (e.key === "Escape") { hide(); return; }
+    else return;
+    items.forEach((it, i) => it.classList.toggle("hl", i === hl));
+    items[hl].scrollIntoView({ block: "nearest" });
+  });
+}
+setupAutocomplete("dep");
+setupAutocomplete("arr");
+
+function resolveAirportCode(side) {
+  return $(`f-${side}`).value.trim().toUpperCase().split(/[\s·]/)[0];
+}
+const apPanelCode = { dep: null, arr: null };
+const apNewCode = { dep: null, arr: null };
+function updateCustomVisibility(side) {
+  const code = resolveAirportCode(side);
+  const known = getAirports()[code];
+  const custom = state.customAirports[code];
+  const panel = $(`custom-${side}`);
+  if (custom) {
+    apNewCode[side] = null;
+    panel.hidden = false;
+    $(`btn-update-${side}`).hidden = false;
+    $(`tip-${side}`).textContent = `已收录的自定义机场 ${code}，可修改后更新：`;
+    if (apPanelCode[side] !== code) {
+      apPanelCode[side] = code;
+      $(`f-${side}-name`).value = custom.name || "";
+      $(`f-${side}-lat`).value = custom.lat;
+      $(`f-${side}-lon`).value = custom.lon;
+      $(`f-${side}-tz`).value = custom.tz;
+    }
+  } else {
+    apPanelCode[side] = null;
+    $(`btn-update-${side}`).hidden = true;
+    panel.hidden = !(code.length >= 2 && !known);
+    if (!panel.hidden) {
+      if (apNewCode[side] !== code) {
+        apNewCode[side] = code;
+        for (const sfx of ["name", "lat", "lon", "tz"]) $(`f-${side}-${sfx}`).value = "";
+        $(`tip-${side}`).textContent = "未收录的机场，请补充信息：";
+      }
+      if (/^[A-Z0-9]{3}$/.test(code)) fetchAirportInfo(code, side);
+    } else {
+      apNewCode[side] = null;
+    }
+  }
+}
+/* 未收录机场：飞常准 getAirportInfoByCode 自动预填名称与坐标（结果本地缓存，避免重复计费） */
+const apInfoPending = new Set();
+let apInfoCache = {};
+try { apInfoCache = JSON.parse(localStorage.getItem("flightlog.apinfo.v1")) || {}; } catch (e) { apInfoCache = {}; }
+function applyAirportInfo(code, side, bi) {
+  if (resolveAirportCode(side) !== code || $(`custom-${side}`).hidden) return;
+  if (!$(`f-${side}-lat`).value && isFinite(bi.lat)) $(`f-${side}-lat`).value = bi.lat;
+  if (!$(`f-${side}-lon`).value && isFinite(bi.lon)) $(`f-${side}-lon`).value = bi.lon;
+  if (!$(`f-${side}-tz`).value && isFinite(bi.offsetTime)) $(`f-${side}-tz`).value = bi.offsetTime / 3600;
+  if (!$(`f-${side}-name`).value) $(`f-${side}-name`).value = bi.cname || bi.name || "";
+  $(`tip-${side}`).textContent = `未收录的机场 ${code}，已按飞常准预填（${bi.cname || bi.name || code}），可修改后保存：`;
+  updatePreview();
+}
+function fetchAirportInfo(code, side) {
+  if (!settings.vfKey) return;
+  const cached = apInfoCache[code];
+  if (cached) { applyAirportInfo(code, side, cached); return; }
+  if (apInfoPending.has(code)) return;
+  apInfoPending.add(code);
+  if (resolveAirportCode(side) === code) $(`tip-${side}`).textContent = `未收录的机场 ${code}，正在通过飞常准获取坐标…`;
+  const req = NATIVE
+    ? vfFetch({ airport: true, code, key: settings.vfKey }).catch(e => ({ ok: false, error: e.message }))
+    : fetch("/api/airport-vf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: settings.vfKey, code })
+    }).then(r => r.json());
+  req.then(r => {
+    apInfoPending.delete(code);
+    const bi = r.ok && r.payload && r.payload.item && r.payload.item.baseInfo;
+    if (bi && isFinite(bi.lat) && isFinite(bi.lon)) {
+      apInfoCache[code] = bi;
+      try { localStorage.setItem("flightlog.apinfo.v1", JSON.stringify(apInfoCache)); } catch (e) { /* 缓存满时忽略 */ }
+      applyAirportInfo(code, side, bi);
+    } else if (resolveAirportCode(side) === code && !$(`custom-${side}`).hidden) {
+      $(`tip-${side}`).textContent = `未收录的机场，请补充信息（飞常准：${r.error || "无此机场坐标"}）`;
+    }
+  }).catch(() => {
+    apInfoPending.delete(code);
+    if (resolveAirportCode(side) === code && !$(`custom-${side}`).hidden)
+      $(`tip-${side}`).textContent = "未收录的机场，请补充信息（飞常准查询失败）";
+  });
+}
+function customFromPanel(side, code, base) {
+  const name = $(`f-${side}-name`).value.trim() || (base ? base.name : "");
+  const lat = parseFloat($(`f-${side}-lat`).value);
+  const lon = parseFloat($(`f-${side}-lon`).value);
+  const tz = parseFloat($(`f-${side}-tz`).value);
+  return {
+    code, name, city: name, country: (base && base.country) || "自定义",
+    lat: isFinite(lat) ? lat : (base ? base.lat : NaN),
+    lon: isFinite(lon) ? lon : (base ? base.lon : NaN),
+    tz: isFinite(tz) ? tz : (base ? base.tz : 0),
+    custom: true
+  };
+}
+for (const side of ["dep", "arr"]) {
+  $(`btn-update-${side}`).addEventListener("click", () => {
+    const code = resolveAirportCode(side);
+    const base = state.customAirports[code];
+    if (!base) return;
+    const ap = customFromPanel(side, code, base);
+    if (!ap.name) { toast("请填写机场名称", "error"); $(`f-${side}-name`).focus(); return; }
+    if (!isFinite(ap.lat) || !isFinite(ap.lon) || Math.abs(ap.lat) > 90 || Math.abs(ap.lon) > 180) {
+      toast("机场经纬度无效或超出范围", "error"); return;
+    }
+    state.customAirports[code] = ap;
+    saveState(state);
+    renderAll();
+    updatePreview();
+    toast(`已更新机场 ${code} · ${ap.name}`, "success");
+  });
+}
+for (const side of ["dep", "arr"]) {
+  for (const suffix of ["name", "lat", "lon", "tz"]) {
+    $(`f-${side}-${suffix}`).addEventListener("input", updatePreview);
+  }
+}
+
+function readAirportFromForm(side) {
+  const code = resolveAirportCode(side);
+  const aps = getAirports();
+  const custom = state.customAirports[code];
+  if (custom && !$(`custom-${side}`).hidden) return customFromPanel(side, code, custom);
+  if (aps[code]) return aps[code];
+  const name = $(`f-${side}-name`).value.trim();
+  const lat = parseFloat($(`f-${side}-lat`).value);
+  const lon = parseFloat($(`f-${side}-lon`).value);
+  const tz = parseFloat($(`f-${side}-tz`).value);
+  if (code.length >= 2 && name && isFinite(lat) && isFinite(lon)) {
+    return { code, name, city: name, country: "自定义", lat, lon, tz: isFinite(tz) ? tz : 0, custom: true };
+  }
+  return null;
+}
+
+function updatePreview() {
+  const pv = $("form-preview");
+  const dep = readAirportFromForm("dep"), arr = readAirportFromForm("arr");
+  const date = $("f-date").value, dt = $("f-deptime").value, at = $("f-arrtime").value;
+  if (!dep || !arr || dep.code === arr.code) { pv.classList.remove("show"); return; }
+  const km = Math.round(haversineKm(dep, arr));
+  let durText = "填写起降时间后计算时长";
+  if (date && dt && at) {
+    const min = flightDurationMin({ dep: dep.code, arr: arr.code, date, depTime: dt, arrTime: at }, { [dep.code]: dep, [arr.code]: arr });
+    if (min) durText = `计划时长 <b>${fmtDuration(min)}</b>`;
+  }
+  const dta = $("f-deptime-act").value, ata = $("f-arrtime-act").value;
+  let actText = "";
+  if (date && (dta || ata)) {
+    const act = flightActuals({ dep: dep.code, arr: arr.code, date, depTime: dt, arrTime: at, depTimeAct: dta, arrTimeAct: ata }, { [dep.code]: dep, [arr.code]: arr });
+    const parts = [];
+    if (act.depDelayMin != null) parts.push(`起飞${fmtDelay(act.depDelayMin)}`);
+    if (act.arrDelayMin != null) parts.push(`到达${fmtDelay(act.arrDelayMin)}`);
+    if (act.actualDurationMin != null) parts.push(`实际时长 <b>${fmtDuration(act.actualDurationMin)}</b>`);
+    if (parts.length) actText = `<span class="pv-act ${delayClass(act.arrDelayMin != null ? act.arrDelayMin : act.depDelayMin)}">${parts.join(" · ")}</span>`;
+  }
+  pv.innerHTML = `<span class="pv-route">${esc(dep.code)} ⟶ ${esc(arr.code)}</span>
+    <span>${esc(dep.city)} — ${esc(arr.city)}</span>
+    <span>大圆距离 <b>${fmtKm(km)} km</b></span><span>${durText}</span>${actText}`;
+  pv.classList.add("show");
+}
+["f-date", "f-deptime", "f-arrtime", "f-deptime-act", "f-arrtime-act"].forEach(id => $(id).addEventListener("input", updatePreview));
+
+/* 航班查询 */
+function updateLookupSrc() {
+  const date = $("lk-date").value;
+  const old = date && lookupAgeDays(date) > VF_AGE_DAYS;
+  $("lookup-src").textContent = settings.vfKey
+    ? (old ? "飞常准 · 历史航班" : "飞常准 · 默认数据源")
+    : (old ? "需飞常准 Key · 一年前航班" : (settings.apiKey ? "AeroDataBox · 回退数据源" : "未配置 API · 手动录入"));
+}
+$("lk-date").addEventListener("input", updateLookupSrc);
+$("btn-lookup").addEventListener("click", async () => {
+  const num = $("lk-num").value.trim(), date = $("lk-date").value;
+  const status = $("lookup-status");
+  const title = document.querySelector(".lookup-title");
+  if (!num || !date) {
+    status.textContent = "请先输入航班号和日期。";
+    status.className = "lookup-status show err";
+    return;
+  }
+  $("btn-lookup").disabled = true;
+  title.classList.add("loading");
+  status.textContent = "正在查询航班信息…";
+  status.className = "lookup-status show";
+  try {
+    const r = await lookupFlight(num, date, settings.apiKey, settings.vfKey);
+    $("f-num").value = r.num;
+    $("f-date").value = date;
+    const alCode = (r.airline || "").toUpperCase();
+    $("f-airline").value = getAirlines()[alCode] ? `${alCode} · ${getAirlines()[alCode].name}` : (r.airlineName || alCode);
+    updateAirlinePanel();
+    $("f-aircraft").value = r.aircraft || "";
+    $("f-reg").value = r.reg || "";
+    $("f-dep").value = r.dep || "";
+    $("f-arr").value = r.arr || "";
+    $("f-deptime").value = r.depTime || "";
+    $("f-arrtime").value = r.arrTime || "";
+    $("f-deptime-act").value = r.depTimeAct || "";
+    $("f-arrtime-act").value = r.arrTimeAct || "";
+    const aps = getAirports();
+    for (const [side, code, name] of [["dep", r.dep, r.depName], ["arr", r.arr, r.arrName]]) {
+      updateCustomVisibility(side);
+      if (code && !aps[code] && name && !$(`f-${side}-name`).value) $(`f-${side}-name`).value = name;
+    }
+    updatePreview();
+    const da = aps[r.dep], aa = aps[r.arr];
+    const extra = [];
+    if (r.depTimeAct || r.arrTimeAct) extra.push(`实际 ${r.depTimeAct || "—"} → ${r.arrTimeAct || "—"}（已填入实际字段）`);
+    if (r.depTerminal || r.arrTerminal) extra.push(`航站楼 ${r.depTerminal || "—"} → ${r.arrTerminal || "—"}`);
+    if (r.statusCN) extra.push(`状态 ${r.statusCN}`);
+    const srcNote = `来自 ${r.provider === "vf" ? "飞常准" : "AeroDataBox"}${r.fallback ? "（飞常准额度耗尽，自动回退）" : ""}${r.cached ? "（10 分钟内缓存，未消耗额度）" : ""}。`;
+    status.innerHTML = `✓ 已找到 <b>${esc(r.num)}</b>：${esc(da ? da.city : r.dep)} ⟶ ${esc(aa ? aa.city : r.arr)} · ${esc(r.aircraft || "机型未知")} · 计划 ${esc(r.depTime)}–${esc(r.arrTime)}（当地时间）。${extra.length ? "<br>" + extra.map(esc).join(" · ") + "。" : ""}${srcNote}${(!da || !aa) ? " 该机场未收录，请补充坐标信息。" : ""}`;
+    status.className = "lookup-status show ok";
+    updateLookupSrc();
+    renderUsageChip();
+  } catch (err) {
+    status.textContent = err.message || "查询失败，请手动录入。";
+    status.className = "lookup-status show err";
+  } finally {
+    $("btn-lookup").disabled = false;
+    title.classList.remove("loading");
+  }
+});
+$("lk-num").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("btn-lookup").click(); } });
+
+/* 保存 */
+$("flight-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const num = $("f-num").value.trim().toUpperCase().replace(/\s+/g, "");
+  const date = $("f-date").value;
+  const al = parseAirlineInput($("f-airline").value);
+  if (!IATA_RE.test(al.code)) {
+    updateAirlinePanel();
+    toast(`请为「${al.name || $("f-airline").value}」补充二字码并收录后再保存`, "error");
+    $("f-al-code").focus();
+    return;
+  }
+  const dep = readAirportFromForm("dep"), arr = readAirportFromForm("arr");
+  const depTime = $("f-deptime").value, arrTime = $("f-arrtime").value;
+  if (!num || !date || !al.code || !depTime || !arrTime) { toast("请填写所有必填项（*）", "error"); return; }
+  if (!dep) { toast("出发机场未收录，请补充名称与经纬度", "error"); return; }
+  if (!arr) { toast("到达机场未收录，请补充名称与经纬度", "error"); return; }
+  if (dep.code === arr.code) { toast("出发与到达机场不能相同", "error"); return; }
+  if (Math.abs(dep.lat) > 90 || Math.abs(arr.lat) > 90 || Math.abs(dep.lon) > 180 || Math.abs(arr.lon) > 180) {
+    toast("机场经纬度超出范围", "error"); return;
+  }
+  if (dep.custom) state.customAirports[dep.code] = dep;
+  if (arr.custom) state.customAirports[arr.code] = arr;
+
+  const data = {
+    num, date, airline: al.code, airlineName: al.name,
+    aircraft: $("f-aircraft").value.trim(),
+    reg: $("f-reg").value.trim().toUpperCase(),
+    dep: dep.code, arr: arr.code, depTime, arrTime,
+    depTimeAct: $("f-deptime-act").value, arrTimeAct: $("f-arrtime-act").value,
+    cabin: $("f-cabin").value,
+    seat: $("f-seat").value.trim().toUpperCase(),
+    note: $("f-note").value.trim()
+  };
+  let saved;
+  if (editingId) {
+    const idx = state.flights.findIndex(f => f.id === editingId);
+    if (idx < 0) { toast("未找到要编辑的航段", "error"); return; }
+    saved = enrich({ ...state.flights[idx], ...data });
+    state.flights[idx] = saved;
+  } else {
+    saved = enrich({ id: `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, ...data });
+    state.flights.push(saved);
+  }
+  saved.updatedAt = new Date().toISOString();
+  saveState(state);
+  closeModal("flight-modal");
+  renderAll();
+  toast(`${editingId ? "已更新" : "已记录"} ${saved.num} · ${saved.dep}→${saved.arr} · ${fmtDuration(saved.durationMin)}`, "success");
+  if (currentView === "map" && map) {
+    const aps = getAirports();
+    map.fitBounds(L.latLngBounds(greatCirclePoints(aps[saved.dep], aps[saved.arr], 40)), { padding: [70, 70] });
+  }
+  editingId = null;
+});
+
+/* ============ 设置与数据 ============ */
+function renderUsageChip() {
+  const u = lookupUsage();
+  const chip = $("usage-chip");
+  if (u.quota && Date.now() - u.quota.ts < 3600000) {
+    chip.textContent = `官方额度剩余 ${u.quota.remaining} / ${u.quota.limit}`;
+    chip.classList.toggle("warn", u.quota.remaining <= 100);
+  } else {
+    chip.textContent = `本月已用 ${u.count} 次 · 免费额度 600`;
+    chip.classList.toggle("warn", u.count >= 500);
+  }
+  $("vf-usage-chip").textContent = `本月已用 ${u.vf || 0} 次 · 飞常准`;
+}
+$("btn-settings").addEventListener("click", () => {
+  $("set-apikey").value = settings.apiKey || "";
+  $("set-vfkey").value = settings.vfKey || "";
+  $("set-count").textContent = state.flights.length;
+  $("key-status").className = "set-note";
+  $("key-status").textContent = settings.apiKey ? "已配置 Key：作为飞常准额度耗尽时的回退源（近一年）。" : "尚未配置 Key：飞常准额度耗尽时将无法自动回退。";
+  $("key-status").classList.add("show");
+  $("vfkey-status").className = "set-note show";
+  $("vfkey-status").textContent = settings.vfKey ? "已配置 Key：飞常准为默认查询源（全部日期），额度耗尽时自动回退 AeroDataBox。" : "尚未配置 Key：默认源不可用；一年内航班将直接使用 AeroDataBox（若已配置），一年前航班无法在线查询。";
+  renderUsageChip();
+  $("settings-modal").classList.add("show");
+});
+$("btn-save-key").addEventListener("click", () => {
+  settings.apiKey = $("set-apikey").value.trim();
+  saveSettings(settings);
+  const note = $("key-status");
+  note.textContent = settings.apiKey ? "✓ 已保存。飞常准额度耗尽时，近一年内的查询自动回退 AeroDataBox。" : "✓ 已清除 Key。回退源已停用。";
+  note.className = "set-note show ok";
+  updateLookupSrc();
+  renderUsageChip();
+});
+$("btn-test-key").addEventListener("click", async () => {
+  const key = $("set-apikey").value.trim();
+  const note = $("key-status");
+  const btn = $("btn-test-key");
+  btn.disabled = true;
+  note.className = "set-note show";
+  note.textContent = "正在连接 AeroDataBox…";
+  try {
+    const r = await testApiKey(key);
+    note.className = "set-note show ok";
+    note.textContent = `✓ 连接成功：${r.name}。Key 与免费订阅有效，可以开始查询航班。`;
+    if (key !== settings.apiKey) { settings.apiKey = key; saveSettings(settings); updateLookupSrc(); }
+  } catch (err) {
+    note.className = "set-note show err";
+    note.textContent = "✕ " + (err.message || "连接失败");
+  } finally {
+    btn.disabled = false;
+    renderUsageChip();
+  }
+});
+$("btn-save-vfkey").addEventListener("click", () => {
+  settings.vfKey = $("set-vfkey").value.trim();
+  saveSettings(settings);
+  const note = $("vfkey-status");
+  note.textContent = settings.vfKey ? "✓ 已保存。飞常准为默认查询源（全部日期），额度耗尽时回退 AeroDataBox。" : "✓ 已清除 Key。默认源已停用，一年内航班改用 AeroDataBox（若已配置）。";
+  note.className = "set-note show ok";
+  updateLookupSrc();
+});
+$("btn-test-vfkey").addEventListener("click", async () => {
+  const key = $("set-vfkey").value.trim();
+  const note = $("vfkey-status");
+  const btn = $("btn-test-vfkey");
+  btn.disabled = true;
+  note.className = "set-note show";
+  note.textContent = "正在连接飞常准 MCP…";
+  try {
+    const r = await testVfKey(key);
+    note.className = "set-note show ok";
+    note.textContent = `✓ 连接成功：发现 ${r.tools.length} 个工具，Key 有效（连接测试不消耗积分）。`;
+    if (key !== settings.vfKey) { settings.vfKey = key; saveSettings(settings); updateLookupSrc(); }
+  } catch (err) {
+    note.className = "set-note show err";
+    note.textContent = "✕ " + (err.message || "连接失败");
+  } finally {
+    btn.disabled = false;
+  }
+});
+/* ---- GitHub 跨设备同步 ---- */
+function fillGhFields() {
+  $("gh-token").value = gh.token || "";
+  $("gh-repo").value = gh.repo || "";
+  $("gh-enabled").checked = !!gh.enabled;
+  updateSyncUI();
+}
+$("btn-settings").addEventListener("click", fillGhFields);
+$("gh-enabled").addEventListener("change", async e => {
+  gh.enabled = e.target.checked;
+  await ghSaveCfg();
+  updateSyncUI();
+  if (gh.enabled) syncNow("enable");
+});
+$("btn-gh-connect").addEventListener("click", async () => {
+  const note = $("gh-status");
+  const btn = $("btn-gh-connect");
+  btn.disabled = true;
+  note.className = "set-note show";
+  note.textContent = "正在连接 GitHub…";
+  try {
+    const r = await ghConnect($("gh-token").value);
+    $("gh-repo").value = gh.repo;
+    if (!gh.enabled) { gh.enabled = true; $("gh-enabled").checked = true; await ghSaveCfg(); }
+    note.className = "set-note show ok";
+    note.textContent = r.repoMissing
+      ? `✓ 已连接 ${r.login}。仓库尚不存在：点「创建私有仓库」建立 ${gh.repo}。`
+      : `✓ 已连接 ${r.login} · ${gh.repo}`;
+    if (!r.repoMissing) syncNow("connect");
+  } catch (err) {
+    note.className = "set-note show err";
+    note.textContent = "✕ " + (err.message || "连接失败");
+  } finally {
+    btn.disabled = false;
+    updateSyncUI();
+  }
+});
+$("btn-gh-create").addEventListener("click", async () => {
+  const btn = $("btn-gh-create");
+  btn.disabled = true;
+  try {
+    await ghCreateRepo();
+    toast(`已创建私有仓库 ${gh.repo} 并完成首次同步`, "success");
+  } catch (err) {
+    toast(err.message || "创建仓库失败", "error");
+  } finally {
+    btn.disabled = false;
+    updateSyncUI();
+  }
+});
+$("btn-gh-sync").addEventListener("click", () => syncNow("manual"));
+$("gh-repo").addEventListener("change", async e => {
+  const v = e.target.value.trim();
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(v)) {
+    toast("仓库格式应为 owner/repo", "error");
+    e.target.value = gh.repo;
+    return;
+  }
+  gh.repo = v;
+  ghStatus.repoMissing = false;
+  await ghSaveCfg();
+  updateSyncUI();
+});
+$("btn-export").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify({ app: "FlightLog", version: 1, exportedAt: new Date().toISOString(), flights: state.flights, customAirports: state.customAirports, customAirlines: state.customAirlines, airlineColors: state.airlineColors, airlineColors2: state.airlineColors2, deleted: state.deleted || {}, fieldTs: state.fieldTs || {} }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `flightlog-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  toast("已导出 JSON 备份", "success");
+});
+$("btn-import").addEventListener("click", () => $("import-file").click());
+$("import-file").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const flights = Array.isArray(data) ? data : data.flights;
+    if (!Array.isArray(flights)) throw new Error("格式不正确");
+    const valid = flights.filter(f => f && f.num && f.date && f.dep && f.arr);
+    if (!valid.length) throw new Error("文件中没有有效航段");
+    if (!confirm(`导入将替换当前的 ${state.flights.length} 段记录为文件中的 ${valid.length} 段，确定继续？`)) return;
+    const now = new Date().toISOString();
+    state.flights = valid.map((f, i) => enrich({ id: f.id || `imp${Date.now().toString(36)}${i}`, ...f, updatedAt: now }));
+    if (data.customAirports && typeof data.customAirports === "object") state.customAirports = data.customAirports;
+    if (data.customAirlines && typeof data.customAirlines === "object") state.customAirlines = data.customAirlines;
+    if (data.airlineColors && typeof data.airlineColors === "object") state.airlineColors = data.airlineColors;
+    if (data.airlineColors2 && typeof data.airlineColors2 === "object") state.airlineColors2 = data.airlineColors2;
+    state.deleted = (data.deleted && typeof data.deleted === "object") ? data.deleted : {};
+    saveState(state);
+    closeModal("settings-modal");
+    renderAll();
+    toast(`已导入 ${valid.length} 段航程`, "success");
+  } catch (err) {
+    toast(`导入失败：${err.message}`, "error");
+  }
+});
+$("btn-clear").addEventListener("click", () => {
+  if (!confirm(`确定清空全部 ${state.flights.length} 段飞行记录？此操作不可撤销（建议先导出备份）。`)) return;
+  const clearTs = new Date().toISOString();
+  state.deleted = state.deleted || {};
+  for (const f of state.flights) state.deleted[f.id] = clearTs;
+  state.flights = [];
+  state.customAirports = {};
+  state.customAirlines = {};
+  state.airlineColors = {};
+  state.airlineColors2 = {};
+  saveState(state);
+  closeModal("settings-modal");
+  renderAll();
+  toast("已清空全部记录", "info");
+});
+
+/* ============ 全局 ============ */
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    if ($("flight-modal").classList.contains("show")) closeModal("flight-modal");
+    else if ($("settings-modal").classList.contains("show")) closeModal("settings-modal");
+    else if ($("drawer").classList.contains("show")) closeDrawer();
+  }
+});
+
+function renderAll() {
+  syncAirlineVars();
+  renderMapRoutes();
+  renderHUD();
+  renderLegend();
+  renderLog();
+  renderStatsView();
+  renderAirlineList();
+  $("set-count").textContent = state.flights.length;
+}
+
+/* 启动 */
+function renderPanDirBtn() {
+  const b = $("btn-pan-dir");
+  const follow = settings.panDir !== "scroll";
+  b.textContent = follow ? "跟手" : "滚动";
+  b.title = follow
+    ? "当前：画面跟随手指方向移动。点击切换为文档滚动方向"
+    : "当前：画面按文档滚动方向移动。点击切换为跟随手指方向";
+  b.classList.toggle("alt", !follow);
+}
+$("btn-pan-dir").addEventListener("click", () => {
+  settings.panDir = settings.panDir === "scroll" ? "follow" : "scroll";
+  saveSettings(settings);
+  renderPanDirBtn();
+  toast(settings.panDir === "scroll" ? "双指平移：滚动方向" : "双指平移：跟手方向", "info");
+});
+renderPanDirBtn();
+ensureMap();
+renderLog();
+renderStatsView();
+initDiskSync().then(() => { snapshotFields(state); ghInit(); });
