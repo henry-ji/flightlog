@@ -21,6 +21,8 @@ struct WebViewContainer: UIViewRepresentable {
             WKUserScript(source: inject, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let web = WKWebView(frame: .zero, configuration: cfg)
         web.scrollView.contentInsetAdjustmentBehavior = .never
+        // 页面级捏合缩放禁用；地图捏合由 Leaflet touch 事件自行处理
+        web.scrollView.pinchGestureRecognizer?.isEnabled = false
         web.backgroundColor = UIColor(red: 0.027, green: 0.047, blue: 0.094, alpha: 1)
         web.scrollView.backgroundColor = web.backgroundColor
         web.isOpaque = false

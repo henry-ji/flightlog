@@ -1,14 +1,13 @@
 {
   "name": "flightlog",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "航迹 FlightLog · 个人飞行日志",
   "main": "electron/main.js",
   "author": "henry_ji",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist:mac": "electron-builder --mac",
-    "dist:win": "electron-builder --win"
+    "dist:mac": "electron-builder --mac"
   },
   "devDependencies": {
     "electron": "^33.2.0",
@@ -39,19 +38,6 @@
       "category": "public.app-category.travel",
       "icon": "build/icon.png",
       "identity": null
-    },
-    "win": {
-      "target": [
-        { "target": "nsis", "arch": ["x64"] }
-      ],
-      "icon": "build/icon.png"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "shortcutName": "航迹",
-      "unicode": true
     }
   }
 }

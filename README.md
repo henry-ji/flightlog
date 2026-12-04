@@ -20,20 +20,21 @@
 - **航班查询**：默认飞常准 VariFlight MCP（覆盖一年前历史航班），额度耗尽自动回退 AeroDataBox（近一年）；返回计划 / 实际时刻、机型、机号、航站楼；未收录机场自动调用飞常准预填名称与经纬度；航司 logo 自动抓取缓存。
 - **自定义收录**：未收录航司 / 机场可在表单内直接收录与事后编辑；航司主题色取色器实时生效。
 - **跨设备同步**：以 GitHub **私有仓库**为后端，航班按 id + 更新时间合并、删除跨设备生效、字典字段整表合并、冲突自动重试；查询 Key 与 GitHub PAT **仅存本机**，绝不进入仓库。
-- **多端同源代码**：macOS / Windows 为 Electron 壳，iOS 为原生 Swift + WKWebView 壳，PC 亦可直接浏览器 + 本地服务运行；网页层只有一份。
+- **多端同源代码**：macOS 为 Electron 壳，iOS 为原生 Swift + WKWebView 壳，PC 亦可直接浏览器 + 本地服务运行；网页层只有一份。
 - **数据可靠落盘**：所有记录原子写入本机磁盘文件并自动轮换备份（保留 40 份），浏览器 / WebView 缓存仅作离线镜像。
 
-## 下载与安装（v1.0.0）
+## 下载与安装（v1.1.0）
 
 见 [Releases](../../releases/latest)。
 
 | 平台 | 附件 | 说明 |
 | --- | --- | --- |
-| Windows 10+ x64 | `FlightLog-1.0.0-win-x64.exe` | NSIS 安装包，可选安装目录；无菜单栏 |
-| macOS 10.15+ Apple Silicon | `FlightLog-1.0.0-mac-arm64.dmg` / `.zip` | dmg 拖入 Applications；zip 解压即用 |
-| iOS 16+ | `FlightLog-1.0.0-ios.ipa` | **未签名**，需自签后安装（见下） |
+| macOS 10.15+ Apple Silicon | `FlightLog-1.1.0-mac-arm64.dmg` / `.zip` | dmg 拖入 Applications；zip 解压即用 |
+| iOS 16+ | `FlightLog-1.1.0-ios.ipa` | **未签名**，需自签后安装（见下） |
 
-安装包均未做商业代码签名：macOS 首次打开若被 Gatekeeper 拦截，请右键 → 打开；Windows 若出现 SmartScreen 提示，选择「仍要运行」。
+自 v1.1.0 起不再构建 Windows 安装包（v1.0.0 附件中的 exe 为历史遗留）。
+
+安装包均未做商业代码签名：macOS 首次打开若被 Gatekeeper 拦截，请右键 → 打开。
 
 ### iOS 安装
 
@@ -62,7 +63,6 @@ serve.py 提供静态页面与磁盘持久化 API（`/api/data`、`/api/settings
 npm install
 npm start                 # 开发运行
 npm run dist:mac          # macOS dmg + zip (arm64)
-npm run dist:win          # Windows nsis (x64)
 
 # iOS
 open ios/FlightLog.xcodeproj   # Xcode 15+，选择 Team 后运行

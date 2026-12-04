@@ -1,35 +1,36 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>航迹 FlightLog · 个人飞行日志</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230b1424'/%3E%3Cpath d='M16 5l2.2 8.2 8.8 3.3-8.8 1.7L16 27l-2.2-8.8L5 16.5l8.8-3.3z' fill='%2338e1ff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="styles.css?v=20261201aj">
+<link rel="stylesheet" href="vendor/liquid-glass/glass.css?v=20261201bb">
+<link rel="stylesheet" href="styles.css?v=20261201bb">
 </head>
 <body>
 <div class="bg-aurora" aria-hidden="true"></div>
 <div class="bg-grain" aria-hidden="true"></div>
 
-<header class="topbar">
+<header class="topbar lg lg--thin lg--lite">
   <div class="brand">
     <span class="brand-mark">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>
     </span>
     <span class="brand-text">航迹<small>FLIGHTLOG</small></span>
   </div>
-  <nav class="main-nav" id="main-nav" aria-label="主导航">
+  <nav class="main-nav lg lg--thin" id="main-nav" aria-label="主导航">
     <button class="nav-btn active" data-view="map"><svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm7.9 9h-3.4a15.6 15.6 0 0 0-1.2-5.6A8 8 0 0 1 19.9 11zM12 4c.9 1.2 2.1 3.6 2.4 7H9.6C9.9 7.6 11.1 5.2 12 4zM4.1 13h3.4c.1 2 .6 3.9 1.2 5.6A8 8 0 0 1 4.1 13zm3.4-2H4.1a8 8 0 0 1 4.6-5.6A15.6 15.6 0 0 0 7.5 11zm2.1 2h4.8c-.3 3.4-1.5 5.8-2.4 7-.9-1.2-2.1-3.6-2.4-7zm5.7 5.6c.6-1.7 1.1-3.6 1.2-5.6h3.4a8 8 0 0 1-4.6 5.6z"/></svg>航线地图</button>
     <button class="nav-btn" data-view="log"><svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4z"/></svg>飞行日志</button>
     <button class="nav-btn" data-view="stats"><svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M4 20V10h3v10zm6.5 0V4h3v16zm6.5 0v-7h3v7z"/></svg>数据总结</button>
   </nav>
   <div class="top-actions">
-    <button class="btn-primary" id="btn-add">
+    <button class="btn-primary lg lg--lite" id="btn-add">
       <svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
       记录航班
     </button>
-    <button class="btn-icon" id="btn-settings" title="设置与数据" aria-label="设置">
+    <button class="btn-icon lg lg--lite" id="btn-settings" title="设置与数据" aria-label="设置">
       <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5zm9 5.1l-2.2-.4a7 7 0 0 1-.6 1.4l1.3 1.8-1.6 1.6-1.8-1.3a7 7 0 0 1-1.4.6l-.4 2.2h-2.2l-.4-2.2a7 7 0 0 1-1.4-.6l-1.8 1.3-1.6-1.6 1.3-1.8a7 7 0 0 1-.6-1.4l-2.2-.4v-2.2l2.2-.4a7 7 0 0 1 .6-1.4L6.9 7l1.6-1.6 1.8 1.3a7 7 0 0 1 1.4-.6l.4-2.2h2.2l.4 2.2a7 7 0 0 1 1.4.6l1.8-1.3L19.5 7l-1.3 1.8a7 7 0 0 1 .6 1.4l2.2.4z"/></svg>
     </button>
   </div>
@@ -40,13 +41,13 @@
   <section class="view active" id="view-map">
     <div id="map"></div>
     <div class="map-hud" id="map-hud"></div>
-    <div class="map-gesture-hint"><span>双指平移 · 捏合缩放&nbsp;&nbsp;|&nbsp;&nbsp;滚轮缩放</span><button id="btn-pan-dir" type="button">跟手</button></div>
-    <div class="basemap-switch" role="group" aria-label="底图切换">
+    <div class="map-gesture-hint lg lg--thin"><span>双指平移 · 捏合缩放&nbsp;&nbsp;|&nbsp;&nbsp;滚轮缩放</span><button id="btn-pan-dir" type="button">跟手</button></div>
+    <div class="basemap-switch lg lg--thin" role="group" aria-label="底图切换">
       <button data-base="dark" class="active">暗色航图</button>
       <button data-base="satellite">卫星影像</button>
       <button data-base="streets">街道地图</button>
     </div>
-    <button class="map-fit" id="btn-fit" title="缩放至全部航线">
+    <button class="map-fit lg lg--thin" id="btn-fit" title="缩放至全部航线">
       <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M4 9V4h5v2H6v3zm0 6h2v3h3v2H4zm16-6h-2V6h-3V4h5zm0 6v5h-5v-2h3v-3z"/></svg>
       全部航线
     </button>
@@ -89,11 +90,11 @@
 
 <!-- 航班详情抽屉 -->
 <div class="scrim" id="drawer-scrim"></div>
-<aside class="drawer" id="drawer" aria-label="航班详情"></aside>
+<aside class="drawer lg lg--thick" id="drawer" data-lg-map-scale="2" aria-label="航班详情"></aside>
 
 <!-- 记录 / 编辑航班 -->
 <div class="modal-wrap" id="flight-modal" role="dialog" aria-modal="true" aria-label="记录航班">
-  <div class="modal">
+  <div class="modal lg lg--thick" data-lg-map-scale="2">
     <header class="modal-head">
       <h3 id="flight-modal-title">记录航班</h3>
       <button class="btn-icon modal-close" data-close="flight-modal" aria-label="关闭">✕</button>
@@ -145,7 +146,7 @@
 
           <div class="airport-field">
             <label>出发机场 *<input id="f-dep" required placeholder="输入三字码或城市，如 PEK / 北京" spellcheck="false"></label>
-            <div class="ac-drop" id="ac-dep"></div>
+            <div class="ac-drop lg lg--thin" id="ac-dep"></div>
             <div class="custom-ap" id="custom-dep" hidden>
               <span class="custom-tip" id="tip-dep">未收录的机场，请补充信息：</span>
               <input id="f-dep-name" placeholder="机场名称">
@@ -157,7 +158,7 @@
           </div>
           <div class="airport-field">
             <label>到达机场 *<input id="f-arr" required placeholder="输入三字码或城市，如 JFK / 纽约" spellcheck="false"></label>
-            <div class="ac-drop" id="ac-arr"></div>
+            <div class="ac-drop lg lg--thin" id="ac-arr"></div>
             <div class="custom-ap" id="custom-arr" hidden>
               <span class="custom-tip" id="tip-arr">未收录的机场，请补充信息：</span>
               <input id="f-arr-name" placeholder="机场名称">
@@ -198,7 +199,7 @@
 
 <!-- 设置 -->
 <div class="modal-wrap" id="settings-modal" role="dialog" aria-modal="true" aria-label="设置">
-  <div class="modal modal-narrow">
+  <div class="modal modal-narrow lg lg--thick" data-lg-map-scale="2">
     <header class="modal-head">
       <h3>设置与数据</h3>
       <button class="btn-icon modal-close" data-close="settings-modal" aria-label="关闭">✕</button>
@@ -206,7 +207,7 @@
     <div class="modal-body">
       <section class="set-sec">
         <h4>航班查询 API</h4>
-        <div class="provider-card">
+        <div class="provider-card lg lg--lite">
           <div class="provider-head">
             <span class="provider-logo vf" aria-hidden="true">VF</span>
             <div class="provider-id">
@@ -227,7 +228,7 @@
             <a class="provider-link" href="https://mcp.variflight.com" target="_blank" rel="noopener">获取 Key ↗</a>
           </div>
         </div>
-        <div class="provider-card">
+        <div class="provider-card lg lg--lite">
           <div class="provider-head">
             <span class="provider-logo" aria-hidden="true">ADB</span>
             <div class="provider-id">
@@ -287,10 +288,13 @@
 <div class="toast-zone" id="toast-zone"></div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="js/airports.js?v=20261201aj"></script>
-<script src="js/data.js?v=20261201aj"></script>
-<script src="js/stats.js?v=20261201aj"></script>
-<script src="js/sync.js?v=20261201aj"></script>
-<script src="js/app.js?v=20261201aj"></script>
+<script src="js/airports.js?v=20261201bb"></script>
+<script src="js/data.js?v=20261201bb"></script>
+<script src="js/stats.js?v=20261201bb"></script>
+<script src="js/sync.js?v=20261201bb"></script>
+<script src="js/motion.js?v=20261201bb"></script>
+<script src="js/app.js?v=20261201bb"></script>
+<!-- Liquid Glass Web v0.1.2 规范运行时（vendor/liquid-glass/refraction-snippet.html 的脚本体，verbatim）；须在 app 初始化之后加载 -->
+<script src="js/liquid-glass.js?v=20261201bb"></script>
 </body>
 </html>

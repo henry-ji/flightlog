@@ -25,7 +25,7 @@ state.flights.forEach(enrich);
 function toast(msg, type = "info", action) {
   const zone = $("toast-zone");
   const el = document.createElement("div");
-  el.className = `toast ${type}`;
+  el.className = `toast lg lg--lite lg--thin ${type}`;
   el.innerHTML = `<span class="t-dot"></span><span>${esc(msg)}</span>`;
   if (action) {
     const btn = document.createElement("button");
@@ -34,11 +34,150 @@ function toast(msg, type = "info", action) {
     el.appendChild(btn);
   }
   zone.appendChild(el);
+  const applyT = () => {
+    el.style.opacity = Motion.value(el, "o");
+    el.style.transform = `translateY(${Motion.value(el, "y")}px) scale(${Motion.value(el, "s")})`;
+  };
+  Motion.set(el, "o", 0); Motion.set(el, "y", 16); Motion.set(el, "s", .96);
+  applyT();
+  Motion.animate(el, "o", 1, { fade: true, response: .25, apply: applyT });
+  Motion.animate(el, "y", 0, { damping: 1, response: .32, rest: .3, restV: 3, apply: applyT });
+  Motion.animate(el, "s", 1, { damping: 1, response: .32, rest: .003, restV: .03, apply: applyT });
+  let gone = false;
   const dismiss = () => {
-    el.classList.add("out");
-    setTimeout(() => el.remove(), 320);
+    if (gone) return;
+    gone = true;
+    Motion.animate(el, "o", 0, { fade: true, response: .22, apply: applyT, onRest: () => el.remove() });
+    Motion.animate(el, "y", 10, { damping: 1, response: .22, rest: .3, restV: 3, apply: applyT });
+    Motion.animate(el, "s", .96, { damping: 1, response: .22, rest: .003, restV: .03, apply: applyT });
   };
   setTimeout(dismiss, action ? 6500 : 4200);
+}
+
+/* ============ 弹簧接线：抽屉 / 弹窗 / 分段指示块 ============ */
+const drawerEl = $("drawer"), scrimEl = $("drawer-scrim"), mainEl = document.querySelector("main");
+let drawerW = 0;
+const drawerWidth = () => drawerW || (drawerW = drawerEl.offsetWidth);
+const drawerClosed = () => drawerWidth() + 60;
+/* 单一 X 弹簧同时驱动抽屉位移、scrim 透明度与背景推远缩放，三者永远同帧 */
+function writeDrawer(px) {
+  drawerEl.style.transform = `translateX(${px}px)`;
+  const p = Math.max(0, Math.min(1, 1 - px / drawerWidth()));
+  scrimEl.style.opacity = p;
+  mainEl.style.transform = p > 0 ? `scale(${1 - .02 * p})` : "";
+}
+function springDrawerOpen() {
+  drawerEl.classList.add("show");
+  scrimEl.classList.add("show");
+  Motion.animate(drawerEl, "x", 0, { damping: 1, response: .38, rest: .5, restV: 5, apply: writeDrawer });
+}
+function closeDrawer(opts = {}) {
+  Motion.animate(drawerEl, "x", drawerClosed(), {
+    damping: opts.damping ?? 1, response: .32, velocity: opts.velocity ?? 0,
+    rest: .5, restV: 5, apply: writeDrawer,
+    onRest: () => {
+      drawerEl.classList.remove("show");
+      scrimEl.classList.remove("show");
+      drawerEl.style.transform = "";
+      scrimEl.style.opacity = "";
+      mainEl.style.transform = "";
+    }
+  });
+  drawerFlightId = null;
+}
+
+const isSheet = () => matchMedia("(max-width: 720px)").matches;
+function openModalMotion(wrap) {
+  const modal = wrap.querySelector(".modal");
+  wrap.classList.add("show");
+  Motion.set(wrap, "o", 0, v => { wrap.style.opacity = v; });
+  Motion.animate(wrap, "o", 1, { fade: true, response: .25, apply: v => { wrap.style.opacity = v; } });
+  if (isSheet()) {
+    const h = wrap.clientHeight;
+    Motion.set(modal, "y", h, v => { modal.style.transform = `translateY(${v}px)`; });
+    Motion.animate(modal, "y", 0, { damping: 1, response: .34, rest: .5, restV: 5, apply: v => { modal.style.transform = `translateY(${v}px)`; } });
+  } else {
+    /* materialize：缩放与透明度同帧到达，玻璃材质像"实体浮现"而非单纯淡入 */
+    Motion.set(modal, "s", .96, v => { modal.style.transform = `scale(${v})`; });
+    Motion.set(modal, "o", 0, v => { modal.style.opacity = v; });
+    Motion.animate(modal, "s", 1, { damping: 1, response: .32, rest: .003, restV: .03, apply: v => { modal.style.transform = `scale(${v})`; } });
+    Motion.animate(modal, "o", 1, { fade: true, response: .25, apply: v => { modal.style.opacity = v; } });
+  }
+}
+function closeModal(id, opts = {}) {
+  const wrap = $(id);
+  if (!wrap.classList.contains("show")) return;
+  const modal = wrap.querySelector(".modal");
+  const finish = () => {
+    wrap.classList.remove("show");
+    wrap.style.opacity = "";
+    modal.style.transform = "";
+    modal.style.opacity = "";
+  };
+  Motion.animate(wrap, "o", 0, { fade: true, response: .22, apply: v => { wrap.style.opacity = v; } });
+  if (isSheet()) {
+    Motion.animate(modal, "y", wrap.clientHeight + 40, {
+      damping: opts.damping ?? 1, response: .3, velocity: opts.velocity ?? 0,
+      rest: .5, restV: 5, apply: v => { modal.style.transform = `translateY(${v}px)`; }, onRest: finish
+    });
+  } else {
+    Motion.animate(modal, "s", .96, { damping: 1, response: .22, rest: .003, restV: .03, apply: v => { modal.style.transform = `scale(${v})`; } });
+    Motion.animate(modal, "o", 0, { fade: true, response: .2, apply: v => { modal.style.opacity = v; }, onRest: finish });
+  }
+}
+
+/* 分段控件滑动指示块：X/Y/宽/高 四路独立弹簧 */
+function segMove(container, ind, btn, instant = false) {
+  const target = { sx: btn.offsetLeft, sy: btn.offsetTop, sw: btn.offsetWidth, sh: btn.offsetHeight };
+  const apply = () => {
+    ind.style.transform = `translate(${Motion.value(container, "sx")}px, ${Motion.value(container, "sy")}px)`;
+    ind.style.width = Motion.value(container, "sw") + "px";
+    ind.style.height = Motion.value(container, "sh") + "px";
+  };
+  for (const k of ["sx", "sy", "sw", "sh"]) {
+    if (instant) Motion.set(container, k, target[k]);
+    else Motion.animate(container, k, target[k], { damping: 1, response: .32, rest: .3, restV: 3, apply });
+  }
+  apply();
+}
+const navEl = $("main-nav"), baseEl = document.querySelector(".basemap-switch");
+const navInd = document.createElement("span"); navInd.className = "lg lg--overlay seg-ind"; navEl.prepend(navInd);
+const baseInd = document.createElement("span"); baseInd.className = "lg lg--overlay seg-ind"; baseEl.prepend(baseInd);
+// 指示块 pointer-events:none，聚光坐标需从胶囊换算到指示块本地坐标
+navEl.addEventListener("pointermove", e => {
+  const r = navInd.getBoundingClientRect();
+  navInd.style.setProperty("--mx", (e.clientX - r.left) + "px");
+  navInd.style.setProperty("--my", (e.clientY - r.top) + "px");
+});
+baseEl.addEventListener("pointermove", e => {
+  const r = baseInd.getBoundingClientRect();
+  baseInd.style.setProperty("--mx", (e.clientX - r.left) + "px");
+  baseInd.style.setProperty("--my", (e.clientY - r.top) + "px");
+});
+// 动态渲染的玻璃卡片错过 snippet 加载时的一次性指针绑定，用委托补聚光坐标
+if (matchMedia("(hover: hover) and (pointer: fine)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  document.addEventListener("pointermove", e => {
+    const el = e.target.closest?.(".lg");
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--mx", (e.clientX - r.left) + "px");
+    el.style.setProperty("--my", (e.clientY - r.top) + "px");
+  });
+}
+// 浏览器页面级缩放手势全局禁用；地图捏合由 Leaflet touchZoom 与 onMapWheel 自行接管
+document.addEventListener("wheel", e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+document.addEventListener("gesturestart", e => e.preventDefault(), { passive: false });
+document.addEventListener("gesturechange", e => e.preventDefault(), { passive: false });
+document.addEventListener("touchmove", e => {
+  if (e.touches.length > 1 && !e.target.closest?.(".leaflet-container")) e.preventDefault();
+}, { passive: false });
+function moveNavInd(instant = false) {
+  const b = navEl.querySelector(".nav-btn.active");
+  if (b) segMove(navEl, navInd, b, instant);
+}
+function moveBaseInd(instant = false) {
+  const b = baseEl.querySelector("button.active");
+  if (b) segMove(baseEl, baseInd, b, instant);
 }
 
 /* ============ 视图切换 ============ */
@@ -53,6 +192,12 @@ function switchView(view) {
   if (view === "log") renderLog();
   if (view === "stats") renderStatsView();
   window.scrollTo({ top: 0 });
+  const el = $(`view-${view}`);
+  Motion.set(el, "o", 0, v => { el.style.opacity = v; });
+  Motion.set(el, "vy", 8, v => { el.style.transform = `translateY(${v}px)`; });
+  Motion.animate(el, "o", 1, { fade: true, response: .28, apply: v => { el.style.opacity = v; } });
+  Motion.animate(el, "vy", 0, { damping: 1, response: .3, rest: .1, restV: 1, apply: v => { el.style.transform = v ? `translateY(${v}px)` : ""; } });
+  moveNavInd();
 }
 document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => switchView(b.dataset.view)));
 
@@ -150,6 +295,7 @@ function setBasemap(key) {
   }
   document.querySelectorAll(".basemap-switch button").forEach(btn =>
     btn.classList.toggle("active", btn.dataset.base === key));
+  moveBaseInd();
 }
 document.querySelectorAll(".basemap-switch button").forEach(btn =>
   btn.addEventListener("click", () => setBasemap(btn.dataset.base)));
@@ -305,7 +451,7 @@ function renderMapRoutes() {
       }
       /* 透明宽命中线承载悬停/点击：pointer-events:stroke 见 styles.css，避免色段交界处提示框闪烁 */
       const hit = L.polyline(shift(base, k), { color: "#fff", weight: 12, opacity: 0, className: "route-hit" });
-      hit.bindTooltip(tip, { sticky: true, className: "flight-tip tip-multi", direction: "top", offset: [0, -8] });
+      hit.bindTooltip(tip, { sticky: true, className: "flight-tip tip-multi lg lg--lite", direction: "top", offset: [0, -8] });
       hit.on("mouseover", e => { dashes.forEach(d => d.ly.setStyle({ weight: d.w1, opacity: 1 })); glow.setStyle({ opacity: .3 }); placeTip(hit, e.latlng); });
       hit.on("mousemove", e => placeTip(hit, e.latlng));
       hit.on("mouseout", () => { dashes.forEach(d => d.ly.setStyle({ weight: d.w0, opacity: d.o0 })); glow.setStyle({ opacity: .14 }); });
@@ -327,7 +473,7 @@ function renderMapRoutes() {
           iconSize: [size, size], iconAnchor: [size / 2, size / 2]
         })
       });
-      marker.bindTooltip(tip, { className: "flight-tip", direction: "top", offset: [0, -6] });
+      marker.bindTooltip(tip, { className: "flight-tip lg lg--lite", direction: "top", offset: [0, -6] });
       marker.on("click", () => {
         switchView("log");
         $("log-search").value = code;
@@ -357,10 +503,16 @@ $("btn-fit").addEventListener("click", () => fitAllRoutes(true));
 function renderHUD() {
   const totalKm = state.flights.reduce((s, f) => s + (f.distanceKm || 0), 0);
   const totalMin = state.flights.reduce((s, f) => s + (f.durationMin || 0), 0);
-  $("map-hud").innerHTML = `
-    <div class="hud-chip"><span class="hud-num">${state.flights.length}</span><span class="hud-lab">段航程</span></div>
-    <div class="hud-chip"><span class="hud-num">${fmtKm(totalKm)}</span><span class="hud-lab">总距离 KM</span></div>
-    <div class="hud-chip"><span class="hud-num">${(totalMin / 60).toFixed(1)}</span><span class="hud-lab">总时长 H</span></div>`;
+  const hud = $("map-hud");
+  // 稳定 DOM：玻璃运行时只在加载时初始化一次 .lg，重建 innerHTML 会丢失光学贴图
+  if (!hud.childElementCount) {
+    hud.innerHTML = ["段航程", "总距离 KM", "总时长 H"].map(lab =>
+      `<div class="hud-chip lg lg--thin"><span class="hud-num"></span><span class="hud-lab">${lab}</span></div>`).join("");
+  }
+  const nums = hud.querySelectorAll(".hud-num");
+  nums[0].textContent = state.flights.length;
+  nums[1].textContent = fmtKm(totalKm);
+  nums[2].textContent = (totalMin / 60).toFixed(1);
 }
 
 function renderLegend() {
@@ -372,7 +524,7 @@ function renderLegend() {
   }
   const list = Object.values(counts).sort((a, b) => b.n - a.n);
   $("map-legend").innerHTML = list.map(al => `
-    <button class="legend-chip ${hiddenAirlines.has(al.code) ? "off" : ""}" data-al="${esc(al.code)}" style="--c:var(--al-${al.code}, ${al.color});--c2:var(--al2-${al.code}, ${al.color2 || al.color})" title="点击显示/隐藏该航司航线">
+    <button class="legend-chip lg lg--lite ${hiddenAirlines.has(al.code) ? "off" : ""}" data-al="${esc(al.code)}" style="--c:var(--al-${al.code}, ${al.color});--c2:var(--al2-${al.code}, ${al.color2 || al.color})" title="点击显示/隐藏该航司航线">
       <i></i>${esc(al.short)}<small>${al.n}</small>
     </button>`).join("");
   document.querySelectorAll(".legend-chip").forEach(chip => chip.addEventListener("click", () => {
@@ -445,7 +597,7 @@ function renderLog() {
     const al = airlineInfo(f.airline, f.airlineName);
     const da = aps[f.dep], aa = aps[f.arr];
     const [y, m, d] = f.date.split("-");
-    return `<article class="flight-row" data-id="${esc(f.id)}" style="--c:var(--al-${al.code}, ${al.color});animation-delay:${Math.min(i * 45, 420)}ms" tabindex="0" role="button" aria-label="查看 ${esc(f.num)} 详情">
+    return `<article class="flight-row lg lg--lite" data-id="${esc(f.id)}" style="--c:var(--al-${al.code}, ${al.color})" tabindex="0" role="button" aria-label="查看 ${esc(f.num)} 详情">
       <div class="fr-date"><b>${+d}</b><span>${y}-${m}</span><em>${weekdayCN(f.date)}</em></div>
       <div class="fr-flight">
         <span class="fr-numline">${airlineLogoHTML(f.airline)}<span class="fr-num">${esc(f.num)}</span></span>
@@ -547,8 +699,7 @@ function openDrawer(id) {
         <button class="btn-danger" id="drawer-del">删除</button>
       </div>
     </div>`;
-  drawer.classList.add("show");
-  $("drawer-scrim").classList.add("show");
+  springDrawerOpen();
   $("drawer-close").onclick = closeDrawer;
   $("drawer-edit").onclick = () => { closeDrawer(); openFlightModal(f.id); };
   $("drawer-del").onclick = () => deleteFlight(f.id);
@@ -562,11 +713,6 @@ function openDrawer(id) {
       toast("该航段缺少机场坐标，无法在地图上定位", "error");
     }
   };
-}
-function closeDrawer() {
-  $("drawer").classList.remove("show");
-  $("drawer-scrim").classList.remove("show");
-  drawerFlightId = null;
 }
 $("drawer-scrim").addEventListener("click", closeDrawer);
 
@@ -634,13 +780,12 @@ function openFlightModal(id = null) {
     $(`ac-${side}`).classList.remove("show");
   }
   updatePreview();
-  $("flight-modal").classList.add("show");
+  openModalMotion($("flight-modal"));
   setTimeout(() => $(f ? "f-num" : "lk-num").focus(), 80);
 }
-function closeModal(id) { $(id).classList.remove("show"); }
 document.querySelectorAll("[data-close]").forEach(btn => btn.addEventListener("click", () => closeModal(btn.dataset.close)));
 document.querySelectorAll(".modal-wrap").forEach(wrap => wrap.addEventListener("mousedown", e => {
-  if (e.target === wrap) wrap.classList.remove("show");
+  if (e.target === wrap) closeModal(wrap.id);
 }));
 $("btn-add").addEventListener("click", () => openFlightModal());
 
@@ -1209,7 +1354,7 @@ $("btn-settings").addEventListener("click", () => {
   $("vfkey-status").className = "set-note show";
   $("vfkey-status").textContent = settings.vfKey ? "已配置 Key：飞常准为默认查询源（全部日期），额度耗尽时自动回退 AeroDataBox。" : "尚未配置 Key：默认源不可用；一年内航班将直接使用 AeroDataBox（若已配置），一年前航班无法在线查询。";
   renderUsageChip();
-  $("settings-modal").classList.add("show");
+  openModalMotion($("settings-modal"));
 });
 $("btn-save-key").addEventListener("click", () => {
   settings.apiKey = $("set-apikey").value.trim();
@@ -1402,6 +1547,56 @@ function renderAll() {
   $("set-count").textContent = state.flights.length;
 }
 
+/* ============ 1:1 手势：抽屉横滑 / 移动 sheet 下滑（速度投影 + 橡胶带 + 可中断） ============ */
+function initGestures() {
+  Motion.set(drawerEl, "x", drawerClosed(), writeDrawer);
+  moveNavInd(true);
+  moveBaseInd(true);
+  const ignoreInteractive = e => !!e.target.closest("button, input, select, textarea, a, summary, .al-swatch");
+  Motion.attachDrag(drawerEl, {
+    axis: "x", sign: 1, dim: drawerWidth(),
+    isActive: () => drawerEl.classList.contains("show"),
+    ignore: ignoreInteractive,
+    value: () => Motion.value(drawerEl, "x"),
+    onGrab: () => Motion.stop(drawerEl, "x"),
+    onChange: px => Motion.set(drawerEl, "x", px, writeDrawer),
+    onRelease: (px, vel, moved) => {
+      const applyX = writeDrawer;
+      if (!moved) { Motion.animate(drawerEl, "x", 0, { damping: 1, response: .3, rest: .5, restV: 5, apply: applyX }); return; }
+      const w = drawerWidth();
+      /* 投影落点决定提交/回弹：小甩动也能"扔"出去 */
+      const commit = px + Motion.project(vel) > w * .33 || vel > 700;
+      if (commit) closeDrawer({ velocity: vel, damping: .8 });
+      else Motion.animate(drawerEl, "x", 0, { velocity: vel, damping: Math.abs(vel) > 250 ? .8 : 1, response: .3, rest: .5, restV: 5, apply: applyX });
+    }
+  });
+  for (const id of ["flight-modal", "settings-modal"]) {
+    const wrap = $(id), modal = wrap.querySelector(".modal"), head = wrap.querySelector(".modal-head");
+    const applyY = v => { modal.style.transform = `translateY(${v}px)`; };
+    Motion.attachDrag(head, {
+      axis: "y", sign: 1, dim: wrap.clientHeight || innerHeight,
+      isActive: () => wrap.classList.contains("show") && isSheet(),
+      ignore: e => !!e.target.closest("button"),
+      value: () => Motion.value(modal, "y"),
+      onGrab: () => Motion.stop(modal, "y"),
+      onChange: px => Motion.set(modal, "y", px, applyY),
+      onRelease: (px, vel, moved) => {
+        if (!moved) { Motion.animate(modal, "y", 0, { damping: 1, response: .3, rest: .5, restV: 5, apply: applyY }); return; }
+        const dim = wrap.clientHeight;
+        const commit = px + Motion.project(vel) > dim * .3 || vel > 600;
+        if (commit) closeModal(id, { velocity: vel, damping: .8 });
+        else Motion.animate(modal, "y", 0, { velocity: vel, damping: Math.abs(vel) > 250 ? .8 : 1, response: .3, rest: .5, restV: 5, apply: applyY });
+      }
+    });
+  }
+  addEventListener("resize", () => {
+    drawerW = 0;
+    if (!drawerEl.classList.contains("show")) Motion.set(drawerEl, "x", drawerClosed(), writeDrawer);
+    moveNavInd(true);
+    moveBaseInd(true);
+  });
+}
+
 /* 启动 */
 function renderPanDirBtn() {
   const b = $("btn-pan-dir");
@@ -1419,6 +1614,7 @@ $("btn-pan-dir").addEventListener("click", () => {
   toast(settings.panDir === "scroll" ? "双指平移：滚动方向" : "双指平移：跟手方向", "info");
 });
 renderPanDirBtn();
+initGestures();
 ensureMap();
 renderLog();
 renderStatsView();

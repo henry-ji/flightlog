@@ -201,25 +201,25 @@ function renderStats(flights, airports) {
 
   const hero = `
   <div class="stat-hero">
-    <div class="hero-tile hero-main">
+    <div class="hero-tile lg lg--lite hero-main">
       <span class="hero-label">总飞行时长</span>
       <span class="hero-value">${days ? `<em>${days}</em>天` : ""}<em>${hours}</em>小时<em>${mins}</em>分</span>
       <span class="hero-sub">相当于不间断飞行 ${(st.totalMin / 60).toFixed(1)} 小时</span>
     </div>
-    <div class="hero-tile hero-km">
+    <div class="hero-tile lg lg--lite hero-km">
       <span class="hero-label">总飞行距离</span>
       <span class="hero-value"><em>${fmtKm(st.totalKm)}</em> km</span>
       <span class="hero-sub">≈ 绕赤道 <b>${earthLaps}</b> 圈 · 地月距离的 ${(st.totalKm / 384400).toFixed(2)} 倍</span>
     </div>
-    <div class="hero-tile"><span class="hero-label">航班</span><span class="hero-value"><em>${flights.length}</em> 段</span><span class="hero-sub">${st.dom} 国内 · ${st.intl} 国际/地区</span></div>
-    <div class="hero-tile"><span class="hero-label">航空公司</span><span class="hero-value"><em>${st.airlineList.length}</em> 家</span><span class="hero-sub">最常乘坐 ${esc(st.airlineList[0].short)}</span></div>
-    <div class="hero-tile"><span class="hero-label">机型</span><span class="hero-value"><em>${st.aircraftList.length}</em> 种</span><span class="hero-sub">最常乘坐 ${esc(st.aircraftList[0].name)}</span></div>
-    <div class="hero-tile"><span class="hero-label">足迹</span><span class="hero-value"><em>${st.airportList.length}</em> 机场</span><span class="hero-sub">覆盖 ${st.countries} 个国家/地区</span></div>
-    ${st.arrKnown ? `<div class="hero-tile hero-otp"><span class="hero-label">到达准点率</span><span class="hero-value"><em>${Math.round(st.otp * 100)}</em> %</span><span class="hero-sub">准点 ${st.onTime}/${st.arrKnown} · 平均 ${st.avgDelay > 0 ? "+" : ""}${Math.round(st.avgDelay)} 分</span></div>` : ""}
+    <div class="hero-tile lg lg--lite"><span class="hero-label">航班</span><span class="hero-value"><em>${flights.length}</em> 段</span><span class="hero-sub">${st.dom} 国内 · ${st.intl} 国际/地区</span></div>
+    <div class="hero-tile lg lg--lite"><span class="hero-label">航空公司</span><span class="hero-value"><em>${st.airlineList.length}</em> 家</span><span class="hero-sub">最常乘坐 ${esc(st.airlineList[0].short)}</span></div>
+    <div class="hero-tile lg lg--lite"><span class="hero-label">机型</span><span class="hero-value"><em>${st.aircraftList.length}</em> 种</span><span class="hero-sub">最常乘坐 ${esc(st.aircraftList[0].name)}</span></div>
+    <div class="hero-tile lg lg--lite"><span class="hero-label">足迹</span><span class="hero-value"><em>${st.airportList.length}</em> 机场</span><span class="hero-sub">覆盖 ${st.countries} 个国家/地区</span></div>
+    ${st.arrKnown ? `<div class="hero-tile lg lg--lite hero-otp"><span class="hero-label">到达准点率</span><span class="hero-value"><em>${Math.round(st.otp * 100)}</em> %</span><span class="hero-sub">准点 ${st.onTime}/${st.arrKnown} · 平均 ${st.avgDelay > 0 ? "+" : ""}${Math.round(st.avgDelay)} 分</span></div>` : ""}
   </div>`;
 
   const yearSec = `
-  <section class="stat-card span2">
+  <section class="stat-card lg lg--lite span2">
     <header><h3>年度航迹</h3><span class="card-tag">按起飞年份</span></header>
     ${statsYearChart(st.years)}
     <div class="year-meta">${Object.keys(st.years).sort().map(y =>
@@ -227,7 +227,7 @@ function renderStats(flights, airports) {
   </section>`;
 
   const donutSec = `
-  <section class="stat-card">
+  <section class="stat-card lg lg--lite">
     <header><h3>国内 / 国际</h3></header>
     <div class="donut-wrap">${statsDonut(st.dom, st.intl)}
       <ul class="donut-legend">
@@ -238,7 +238,7 @@ function renderStats(flights, airports) {
   </section>`;
 
   const airlineSec = `
-  <section class="stat-card span2">
+  <section class="stat-card lg lg--lite span2">
     <header><h3>航空公司</h3><span class="card-tag">${st.airlineList.length} 家</span></header>
     <ul class="rank-list">${st.airlineList.map(a => `
       <li>
@@ -251,7 +251,7 @@ function renderStats(flights, airports) {
   </section>`;
 
   const aircraftSec = `
-  <section class="stat-card">
+  <section class="stat-card lg lg--lite">
     <header><h3>机型档案</h3><span class="card-tag">${st.aircraftList.length} 种 · ${st.aircraftTree.length} 家</span></header>
     <div class="ac-tree">
       ${st.aircraftTree.map(mk => `
@@ -286,7 +286,7 @@ function renderStats(flights, airports) {
   </section>`;
 
   const airportSec = `
-  <section class="stat-card">
+  <section class="stat-card lg lg--lite">
     <header><h3>常用机场</h3><span class="card-tag">按起降次数</span></header>
     <ul class="rank-list compact ap">${st.airportList.slice(0, 8).map(a => `
       <li>
@@ -306,7 +306,7 @@ function renderStats(flights, airports) {
     { label: "延误 >1小时", color: "#ff5d6c", n: arrKnown.filter(f => f.arrDelayMin > 60).length }
   ];
   const otpSec = st.arrKnown ? `
-  <section class="stat-card span2 otp-card">
+  <section class="stat-card lg lg--lite span2 otp-card">
     <header><h3>准点率与延误</h3><span class="card-tag">${st.actCount}/${flights.length} 段已记录实际时间</span></header>
     <div class="otp-main">
       <div class="otp-gauge">
@@ -333,13 +333,13 @@ function renderStats(flights, airports) {
     <ul class="otp-legend">${buckets.map(b => `<li><i style="background:${b.color}"></i>${b.label}<b>${b.n}</b></li>`).join("")}</ul>
     ${st.worstDelay && st.worstDelay.arrDelayMin > 0 ? `<p class="otp-worst">最延误航段 <b class="mono">${esc(st.worstDelay.num)}</b> ${esc(st.worstDelay.dep)} ⟶ ${esc(st.worstDelay.arr)} · ${esc(st.worstDelay.date)} · <b class="late">${fmtDelay(st.worstDelay.arrDelayMin)}</b></p>` : ""}
   </section>` : `
-  <section class="stat-card span2 otp-card otp-empty">
+  <section class="stat-card lg lg--lite span2 otp-card otp-empty">
     <header><h3>准点率与延误</h3><span class="card-tag">待记录</span></header>
     <p class="set-desc">还没有航段填写「实际起飞 / 实际到达」时间。在记录或编辑航班时补上这两个选填字段，这里就会生成准点率、平均延误与偏差分布。</p>
   </section>`;
 
   const routeSec = `
-  <section class="stat-card span2">
+  <section class="stat-card lg lg--lite span2">
     <header><h3>高频航线</h3><span class="card-tag">TOP 5</span></header>
     <ul class="route-rank">${st.routeList.slice(0, 5).map((r, i) => {
       const a = airports[r.dep], b = airports[r.arr];
@@ -355,7 +355,7 @@ function renderStats(flights, airports) {
   const rec = (label, f, extra) => {
     if (!f) return "";
     const a = airports[f.dep], b = airports[f.arr];
-    return `<div class="record-tile">
+    return `<div class="record-tile lg lg--lite">
       <span class="record-label">${label}</span>
       <span class="record-route mono">${esc(f.dep)} ⟶ ${esc(f.arr)}</span>
       <span class="record-cities">${esc(a ? a.city : "?")} — ${esc(b ? b.city : "?")}</span>
@@ -364,12 +364,12 @@ function renderStats(flights, airports) {
     </div>`;
   };
   const recordsSec = `
-  <section class="stat-card span3">
+  <section class="stat-card lg lg--lite span3">
     <header><h3>飞行之最</h3></header>
     <div class="record-grid">
       ${rec("最长航段", st.longest, fmtDuration(st.longest.durationMin) + " · " + fmtKm(st.longest.distanceKm) + " km")}
       ${rec("最短航段", st.shortest, fmtDuration(st.shortest.durationMin) + " · " + fmtKm(st.shortest.distanceKm) + " km")}
-      <div class="record-tile">
+      <div class="record-tile lg lg--lite">
         <span class="record-label">最常飞航线</span>
         <span class="record-route mono">${esc(st.routeList[0].dep)} ⟶ ${esc(st.routeList[0].arr)}</span>
         <span class="record-cities">${esc((airports[st.routeList[0].dep] || {}).city || "?")} — ${esc((airports[st.routeList[0].arr] || {}).city || "?")}</span>
