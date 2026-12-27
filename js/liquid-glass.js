@@ -1,351 +1,328 @@
+// A rounded lens samples inward along the local edge normal. The blue channel
+// carries the clear rim mask so labels get a quieter background in the center.
+(() => {
+  // The IPC bridge identifies a desktop shell, not a WebKit renderer.
+  const webkit = CSS.supports("-webkit-touch-callout", "none") ||
+    (/Safari\//.test(navigator.userAgent) && !/(Chrome|Chromium|Edg|Electron)\//.test(navigator.userAgent));
+  const canvasFallback = webkit || !CSS.supports("backdrop-filter", "url(#lens)");
+  document.documentElement.classList.toggle("lg-canvas-fallback", canvasFallback);
+  const make = (tag, attrs) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    return node;
+  };
+  const svg = make("svg", {width: 0, height: 0, "aria-hidden": true});
+  svg.style.position = "absolute";
+  const defs = make("defs", {});
+  svg.append(defs);
+  document.body.append(svg);
 
-(function () {
-'use strict';
-// Monotonically decreasing displacement, with a C2 join to the unaffected
-// interior. The Gaussian shoulder makes sourceDistance' locally negative:
-// this widens the reflected-looking fold without adding a duplicate image.
-// This is a visual approximation, not Apple's shader or a ray-traced lens.
-function sourceDistance(d) {
- if (d >= 112) return d;
- const t=d/112;
- const envelope=1-t*t*t*(10+t*(-15+6*t));
- const shoulder=Math.exp(-Math.pow(t/.22,2));
- return d+112*envelope*(.4+.34*shoulder);
-}
-// The outer stationary point is the local reflection axis. Locate it from
-// the mapping instead of fixing it to the panel border or to text content.
-let reflectionAxis=0;
-for(let d=.1;d<112;d+=.1) {
- if(sourceDistance(d+.01)<sourceDistance(d-.01)) reflectionAxis=d;
-}
-function reflectionWeight(d) {
- // Keep the entire symmetric support inside the pane and the optical band.
- const sigma=Math.min(22,reflectionAxis/3,(112-reflectionAxis)/3);
- const delta=(d-reflectionAxis)/sigma;
- if(Math.abs(delta)>=3) return 0;
- const t=Math.abs(delta)/3;
- const window=1-t*t*t*(10+t*(-15+6*t));
- return .85*Math.exp(-.5*delta*delta)*window;
-}
-// A separate, compact edge treatment; zero before the reflection axis.
-function edgeWeight(d) {
- const t=Math.min(1,Math.max(0,d/(10/.35)));
- return 1-t*t*t*(10+t*(-15+6*t));
-}
-const svgNS = 'http://www.w3.org/2000/svg';
-function svgNode(name, attrs) { const el=document.createElementNS(svgNS,name); for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v); return el; }
-
-/* Bounded, inert visual source for Safari. */
-function installGlassMirror(glass, prefix) {
-  const source=document.querySelector(glass.dataset.lgSource);
-  if (!source || source.contains(glass)) throw new Error('Glass source must exist outside its pane');
-  const clip=document.createElement('div');clip.className='lg-mirror';
-  clip.setAttribute('aria-hidden','true');clip.inert=true;
-  const surface=document.createElement('div');surface.className='lg-mirror-surface';
-  surface.style.filter='var(--lg-filter)';
-  const input=document.createElement('div');input.className='lg-mirror-input';
-  surface.append(input);
-  clip.append(surface);glass.prepend(clip);
-  const backdrop=document.querySelector('.lg-backdrop');
-  const backing=document.createElement('div');
-  Object.assign(backing.style,{position:'absolute',pointerEvents:'none'});
-  let copy;
-  function sync(){
-    const a=source.getBoundingClientRect(), b=input.getBoundingClientRect();
-    copy.style.left=(a.left-b.left)+'px';
-    copy.style.top=(a.top-b.top)+'px';
-    if(backdrop){
-      const r=backdrop.getBoundingClientRect();
-      Object.assign(backing.style,{left:(r.left-b.left)+'px',top:(r.top-b.top)+'px',width:r.width+'px',height:r.height+'px'});
-    }
-  }
-  function refresh(){
-    copy=source.cloneNode(true);
-    const original=[source,...source.querySelectorAll('*')];
-    const clones=[copy,...copy.querySelectorAll('*')];
-    const ids=new Map();
-    for(let i=0;i<clones.length;i++){
-      const element=clones[i],style=getComputedStyle(original[i]);
-      for(const property of style)element.style.setProperty(property,style.getPropertyValue(property));
-      element.style.animation='none';element.style.transition='none';
-      if(element.id){const next=prefix+'-copy-'+element.id;ids.set(element.id,next);element.id=next;}
-      for(const attribute of [...element.attributes])if(attribute.name.startsWith('on'))element.removeAttribute(attribute.name);
-      element.removeAttribute('autofocus');
-    }
-    for(const element of clones)for(const attribute of [...element.attributes]){
-      let value=attribute.value;
-      for(const [oldId,newId] of ids){
-        value=value.replaceAll('url(#'+oldId+')','url(#'+newId+')');
-        if(['href','xlink:href'].includes(attribute.name)&&value==='#'+oldId)value='#'+newId;
+  const scale = 64;
+  function lensMap(w, h, radius) {
+    const canvas = document.createElement("canvas");
+    // Cap each axis separately to keep the narrow edge of wide controls smooth.
+    const width = canvas.width = Math.min(192, Math.round(w));
+    const height = canvas.height = Math.min(192, Math.round(h));
+    const ctx = canvas.getContext("2d");
+    const pixels = ctx.createImageData(width, height);
+    const band = Math.min(19, Math.min(w, h) * .32);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const px = (x + .5) * w / width - w / 2;
+        const py = (y + .5) * h / height - h / 2;
+        const dx = Math.abs(px) - w / 2 + radius;
+        const dy = Math.abs(py) - h / 2 + radius;
+        const ox = Math.max(dx, 0), oy = Math.max(dy, 0);
+        const length = Math.hypot(ox, oy);
+        const depth = radius - length - Math.min(Math.max(dx, dy), 0);
+        const nx = length ? ox / length : Number(dx > dy);
+        const ny = length ? oy / length : Number(dy >= dx);
+        const t = Math.max(0, Math.min(1, depth / band));
+        // Steep near the lip, then smoothly join the undistorted center.
+        const shift = band * 1.6 * (1 - t) ** 2 * (1 + .35 * t);
+        const i = 4 * (y * width + x);
+        pixels.data[i] = 128 - Math.sign(px) * nx * shift * 254 / scale;
+        pixels.data[i + 1] = 128 - Math.sign(py) * ny * shift * 254 / scale;
+        pixels.data[i + 2] = 255 * (1 - t * t * (3 - 2 * t));
+        pixels.data[i + 3] = 255;
       }
-      if(value!==attribute.value)element.setAttribute(attribute.name,value);
     }
-    for(const property of [...copy.style])if(property.startsWith('inset')||['top','right','bottom','left'].includes(property))copy.style.removeProperty(property);
-    Object.assign(copy.style,{position:'absolute',left:'0',top:'0',margin:'0',boxSizing:'border-box',width:source.getBoundingClientRect().width+'px',height:source.getBoundingClientRect().height+'px',transition:'none',animation:'none',pointerEvents:'none'});
-    // Paint the page backdrop only inside the clipped Safari optical input.
-    // Transparent source wrappers keep their original appearance on the page.
-    backing.style.background=backdrop?getComputedStyle(backdrop).background:getComputedStyle(document.body).backgroundColor;
-    if(!backdrop)Object.assign(backing.style,{inset:'0'});
-    input.replaceChildren(backing,copy);sync();
+    ctx.putImageData(pixels, 0, 0);
+    return canvas.toDataURL();
   }
-  refresh();
-  new ResizeObserver(refresh).observe(source);
-  const withoutSpotlight=value=>(value||'').replace(/--(?:mx|my|spot-a)\s*:[^;]*;?/g,'').trim();
-  new MutationObserver(records=>{
-    if(records.some(r=>r.type!=='attributes'||r.attributeName!=='style'||withoutSpotlight(r.oldValue)!==withoutSpotlight(r.target.getAttribute('style'))))refresh();
-  }).observe(source,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true});
-  source.addEventListener('lg:refresh',refresh);
-  source.addEventListener('load',refresh,true);
-  let themeRefresh;
-  document.addEventListener('lg:theme',()=>{
-    refresh();clearTimeout(themeRefresh);
-    // Capture settled computed colors after the canonical 300ms theme fade.
-    themeRefresh=setTimeout(refresh,350);
-  });
-  return sync;
-}
 
-const root=document.documentElement;
-const ua=navigator.userAgent;
-const ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const nativePath=!ios&&'userAgentData' in navigator&&CSS.supports('backdrop-filter','url(#lg-probe)');
-const safariPath=/AppleWebKit/.test(ua)&&(/Version\/.*Safari/.test(ua)||ios)&&!nativePath;
-root.dataset.lgPath=nativePath?'native':safariPath?'mirror':'basic';
-if(!nativePath&&!safariPath)return;
-const syncs=[];let frame=0;
-function queueSync(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;syncs.forEach(fn=>fn());root.dataset.mirrorSyncs=String(Number(root.dataset.mirrorSyncs||0)+1);});}
-if(safariPath){document.addEventListener('scroll',queueSync,{capture:true,passive:true});document.addEventListener('lg:move',queueSync);window.addEventListener('resize',queueSync);}
-const svg=svgNode('svg',{width:0,height:0,'aria-hidden':'true',focusable:'false'});
-svg.style.position='absolute';
-const defs=svgNode('defs',{});svg.append(defs);document.body.append(svg);
-if(nativePath)root.classList.add('refract');
-document.querySelectorAll('.lg:not(.lg--lite)').forEach((glass,index)=>{
- if(safariPath&&!glass.dataset.lgSource)return;
- if(safariPath){glass.classList.add('lg-mirrored');syncs.push(installGlassMirror(glass, 'lg-dist-'+index));}
- const filterId='lg-dist-'+index;
-const filter = svgNode('filter',{id:filterId,filterUnits:'userSpaceOnUse',primitiveUnits:'userSpaceOnUse',x:0,y:0,'color-interpolation-filters':'sRGB'});
-const mapImage = svgNode('feImage',{x:0,y:0,preserveAspectRatio:'none',result:'edgeMap'});
-const edgeMaskImage=svgNode('feImage',{x:0,y:0,preserveAspectRatio:'none',result:'edgeMask'});
-const edgeFadeImage=svgNode('feImage',{x:0,y:0,preserveAspectRatio:'none',result:'edgeFadeMask'});
-// Convert 8-bit midpoint 128 to exactly 0.5, avoiding a center offset.
-const normalize = svgNode('feComponentTransfer',{in:'edgeMap',result:'map'});
-for (const channel of ['R','G']) normalize.append(svgNode('feFunc'+channel,{type:'linear',slope:255/254,intercept:-1/254}));
-const displacementScale=64;
-const displace = svgNode('feDisplacementMap',{in:'SourceGraphic',in2:'map',scale:displacementScale,xChannelSelector:'R',yChannelSelector:'G',result:'bent'});
-const reflectionBlur=svgNode('feGaussianBlur',{in:'ghostBundle',stdDeviation:'1.15',result:'softReflection'});
-const diffuseBlur=svgNode('feGaussianBlur',{in:'bent',stdDeviation:'2.8',result:'diffuseReflection'});
-// Narrow symmetric samples model a small spread of ray directions; no broad
-// low-frequency layer is mixed across the fold, so it cannot form a gray band.
-filter.append(mapImage,normalize,displace,
- svgNode('feDisplacementMap',{in:'SourceGraphic',in2:'map',scale:62.8,xChannelSelector:'R',yChannelSelector:'G',result:'ghostNear'}),
- svgNode('feDisplacementMap',{in:'SourceGraphic',in2:'map',scale:65.2,xChannelSelector:'R',yChannelSelector:'G',result:'ghostFar'}),
- svgNode('feComposite',{in:'ghostNear',in2:'ghostFar',operator:'arithmetic',k1:0,k2:.5,k3:.5,k4:0,result:'ghostPair'}),
- svgNode('feComposite',{in:'bent',in2:'ghostPair',operator:'arithmetic',k1:0,k2:.76,k3:.24,k4:0,result:'ghostBundle'}),
- reflectionBlur,diffuseBlur,
- svgNode('feColorMatrix',{in:'edgeMap',type:'matrix',values:'0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 1 0 0',result:'reflectionMask'}),
- svgNode('feComposite',{in:'softReflection',in2:'reflectionMask',operator:'in',result:'fadedReflection'}),
- svgNode('feComposite',{in:'bent',in2:'reflectionMask',operator:'out',result:'transmission'}),
- svgNode('feComposite',{in:'fadedReflection',in2:'transmission',operator:'arithmetic',k1:0,k2:1,k3:1,k4:0,result:'axisSoftened'}));
-// Tiny wavelength-dependent sample offsets along the SAME displacement map.
-// Channel summation (not screen blending) preserves neutral flat colors.
-for(const [name,scale,channel] of [['red',60,0],['green',64,1],['blue',68,2]]) {
- const values=new Array(20).fill(0); values[channel*5+channel]=1; values[18]=1;
- filter.append(svgNode('feDisplacementMap',{in:'SourceGraphic',in2:'map',scale,xChannelSelector:'R',yChannelSelector:'G',result:name+'Sample'}),
-  svgNode('feColorMatrix',{in:name+'Sample',type:'matrix',values:values.join(' '),result:name}));
-}
-filter.append(
- svgNode('feComposite',{in:'red',in2:'green',operator:'arithmetic',k1:0,k2:1,k3:1,k4:0,result:'rg'}),
- svgNode('feComposite',{in:'rg',in2:'blue',operator:'arithmetic',k1:0,k2:1,k3:1,k4:0,result:'dispersion'}),
- svgNode('feGaussianBlur',{in:'dispersion',stdDeviation:'1.6',result:'softDispersion'}),
- svgNode('feGaussianBlur',{in:'bent',stdDeviation:'18',result:'edgeWash'}),
- svgNode('feComposite',{in:'softDispersion',in2:'diffuseReflection',operator:'arithmetic',k1:0,k2:.85,k3:.15,k4:0,result:'edgeFaded'}),
- edgeMaskImage,
- svgNode('feComposite',{in:'edgeFaded',in2:'edgeMask',operator:'in',result:'edgeDetail'}),
- svgNode('feComposite',{in:'axisSoftened',in2:'edgeMask',operator:'out',result:'interior'}),
- svgNode('feComposite',{in:'edgeDetail',in2:'interior',operator:'arithmetic',k1:0,k2:1,k3:1,k4:0,result:'chromaticEdge'}),
- edgeFadeImage,
- svgNode('feComposite',{in:'edgeWash',in2:'edgeFadeMask',operator:'in',result:'washedEdge'}),
- svgNode('feComposite',{in:'chromaticEdge',in2:'edgeFadeMask',operator:'out',result:'remainingEdge'}),
- svgNode('feComposite',{in:'washedEdge',in2:'remainingEdge',operator:'arithmetic',k1:0,k2:1,k3:1,k4:0,result:'opticalResult'}));
-defs.append(filter);
-// All blur radii share the optical band's size adaptation, including edge wash.
-const blurRadii=Array.from(filter.querySelectorAll('feGaussianBlur'),el=>[el,Number(el.getAttribute('stdDeviation'))]);
-glass.style.setProperty('--lg-filter','url(#'+filterId+')');
-
-let mapSize='';
-const mapDensity=Number(glass.dataset.lgMapScale||1);
-function updateMap() {
- const w=glass.clientWidth,h=glass.clientHeight;
- if(safariPath)Object.assign(glass.querySelector('.lg-mirror-surface').style,{width:w+'px',height:h+'px'});
- if (!w || !h) return; // Closed dialogs are initialized when they become visible.
- const radius=Math.min(parseFloat(getComputedStyle(glass,'::before').borderTopLeftRadius),w/2,h/2);
- const nextSize=`${w}:${h}:${radius}`;
- if(nextSize===mapSize)return;
- mapSize=nextSize;
- root.dataset.mapBuilds=String(Number(root.dataset.mapBuilds||0)+1);
- // Each edge owns at most 22% of the shortest dimension. Opposite bands
- // stay separated by an unaffected center; large surfaces retain 39.2px.
- const opticalScale=Math.min(1,.22*Math.min(w,h)/39.2);
- const unit=.35*opticalScale;
- const sheet=false;
- const mapWidth=w*mapDensity,mapHeight=h*mapDensity;
- const canvas=document.createElement('canvas'); canvas.width=mapWidth; canvas.height=mapHeight;
- const context=canvas.getContext('2d'); const pixels=context.createImageData(mapWidth,mapHeight);
- const edgePixels=context.createImageData(mapWidth,mapHeight);
- const fadePixels=context.createImageData(mapWidth,mapHeight);
- for(let y=0;y<mapHeight;y++) for(let x=0;x<mapWidth;x++) {
-  const sampleX=(x+.5)/mapDensity,sampleY=(y+.5)/mapDensity;
-  const px=sampleX-w/2, py=sampleY-h/2;
-  const qx=Math.abs(px)-(w/2-radius), qy=Math.abs(py)-(h/2-radius);
-  const ox=Math.max(qx,0),oy=Math.max(qy,0), len=Math.hypot(ox,oy);
-  const distance=sheet ? h-sampleY : -(len+Math.min(Math.max(qx,qy),0)-radius);
-  let nx=0,ny=0;
-  // A notification sheet has one visible horizontal optical edge.
-  // Its offscreen top and viewport sides must not act as a second lens.
-  if(sheet) ny=-1;
-  else if(len>0) { nx=-Math.sign(px)*ox/len; ny=-Math.sign(py)*oy/len; }
-  else if(qx>qy) nx=-Math.sign(px); else ny=-Math.sign(py);
-  const d=Math.max(0,distance)/unit;
-  const shift=(sourceDistance(d)-d)*unit;
-  const index=(y*mapWidth+x)*4;
-  pixels.data[index]=Math.round(128+nx*shift/displacementScale*254);
-  pixels.data[index+1]=Math.round(128+ny*shift/displacementScale*254);
-  pixels.data[index+2]=Math.round(255*reflectionWeight(d)); pixels.data[index+3]=255;
-  edgePixels.data[index]=255; edgePixels.data[index+1]=255; edgePixels.data[index+2]=255;
-  edgePixels.data[index+3]=Math.round(255*edgeWeight(d));
-  // The colored fringe develops first; only the last few pixels lose detail.
-  fadePixels.data[index]=255; fadePixels.data[index+1]=255; fadePixels.data[index+2]=255;
-  fadePixels.data[index+3]=Math.round(255*.95*Math.pow(edgeWeight(d),3));
- }
- context.putImageData(pixels,0,0);
- for (const el of [filter,mapImage,edgeMaskImage,edgeFadeImage]) { el.setAttribute('width',w); el.setAttribute('height',h); }
- if(safariPath){
-  // Relative bounds keep Safari's CSS filter region and feImage subregions
-  // aligned with the painted pane when page zoom changes.
-  filter.setAttribute('filterUnits','objectBoundingBox');
-  filter.setAttribute('width','1');filter.setAttribute('height','1');
-  for(const image of [mapImage,edgeMaskImage,edgeFadeImage]){image.setAttribute('width','100%');image.setAttribute('height','100%');}
- }
- mapImage.setAttribute('href',canvas.toDataURL());
- context.putImageData(edgePixels,0,0);
- edgeMaskImage.setAttribute('href',canvas.toDataURL());
- context.putImageData(fadePixels,0,0);
- edgeFadeImage.setAttribute('href',canvas.toDataURL());
- for(const [el,radius] of blurRadii) el.setAttribute('stdDeviation',String(radius*opticalScale));
- if(safariPath){
-  glass.querySelector('.lg-mirror-surface').style.filter='url(#'+filterId+')';
-  queueSync();
- }
-
-}
-
- new ResizeObserver(updateMap).observe(glass);
-});
-})();
-/* Part 3: cursor spotlight (1:1, direct manipulation) */
-(function () {
-  var fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
-  var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!fine || still) return;
-
-  document.querySelectorAll(".lg").forEach(function (el) {
-    el.addEventListener("pointermove", function (e) {
-      var r = el.getBoundingClientRect();
-      el.style.setProperty("--mx", (e.clientX - r.left) + "px");
-      el.style.setProperty("--my", (e.clientY - r.top) + "px");
+  // WKWebView: draw the refracted edges directly, without SVG backdrop filters.
+  // Repaint only the tiles and route strokes behind each pane. No pixel
+  // readback, duplicate requests or continuous render loop are needed.
+  const samples = new Map();
+  const reduced = matchMedia("(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)");
+  const mapView = document.getElementById("view-map");
+  const offlineMap = document.getElementById("offline-map");
+  const drawer = document.getElementById("drawer");
+  const drawerContent = document.getElementById("drawer-content");
+  const snapshot = document.createElement("canvas");
+  let frame = 0, captured = false, lastCapture = -Infinity;
+  const globeActive = () => document.documentElement.dataset.basemap === "globe";
+  function captureGlobe({ detail: { canvas, interactive } }) {
+    if (reduced.matches || !globeActive() || !mapView.classList.contains("active")) return;
+    const now = performance.now();
+    if (interactive && captured && now - lastCapture < 34) return;
+    // Copy while the WebGL backbuffer is valid. Keep one bounded map-only
+    // snapshot for all controls instead of a readback or new draw per pane.
+    const fit = Math.min(1, 960 / Math.max(canvas.width, canvas.height));
+    const w = Math.round(canvas.width * fit), h = Math.round(canvas.height * fit);
+    if (!w || !h) return;
+    if (snapshot.width !== w) snapshot.width = w;
+    if (snapshot.height !== h) snapshot.height = h;
+    const ctx = snapshot.getContext("2d");
+    ctx.drawImage(canvas, 0, 0, w, h);
+    captured = true;
+    lastCapture = now;
+    schedulePaint();
+  }
+  function schedulePaint() {
+    if (!frame && canvasFallback && !reduced.matches && mapView.classList.contains("active")) {
+      frame = requestAnimationFrame(paint);
+    }
+  }
+  // Subdivide only the rim. Each slice samples farther inside the pane
+  // towards the lip, reversing direction at the fold. Keep the center clear.
+  function slices(length, band) {
+    const axis = [];
+    const count = 6;
+    for (let i = 0; i <= count; i++) {
+      const t = i / count;
+      const dst = Math.round(band * t);
+      const src = dst + band * 1.5 * (1 - t) ** 2;
+      axis.push([dst, src]);
+    }
+    const points = axis.concat(axis.slice().reverse().map(([d,s]) => [length-d, length-s]));
+    return points.slice(1).map(([end,b], i) => {
+      const [start,a] = points[i];
+      const reverse = b < a;
+      return {start: reverse ? -end : start, size: end-start, sign: reverse ? -1 : 1,
+        from: Math.min(a,b), span: Math.max(.5, Math.abs(b-a))};
     });
-    // No reset on pointerleave: the spotlight fades out in place
-    // via the --spot-a hover transition instead of snapping away.
-  });
+  }
+  const source = document.createElement("canvas");
+  function refract(canvas) {
+    const out = canvas.getContext("2d");
+    const w = canvas.width, h = canvas.height;
+    const band = Math.min(16, Math.floor(Math.min(w,h) * .29));
+    const xs = slices(w,band), ys = slices(h,band);
+    out.resetTransform();
+    out.clearRect(0,0,w,h);
+    for (const y of ys) for (const x of xs) {
+      out.setTransform(x.sign,0,0,y.sign,0,0);
+      out.drawImage(source, x.from,y.from,x.span,y.span, x.start,y.start,x.size,y.size);
+    }
+  }
+  function paint() {
+    frame = 0;
+    if (reduced.matches || !mapView.classList.contains("active")) return;
+    const globe = globeActive();
+    const globeBox = globe && captured ? offlineMap.getBoundingClientRect() : null;
+    const ink = globeBox && offlineMap.querySelector(".offline-globe-ink");
+    const tiles = globe ? [] : Array.from(mapView.querySelectorAll(".leaflet-tile-loaded"), tile =>
+      ({tile, box: tile.getBoundingClientRect()}));
+    const routes = globe ? [] : Array.from(mapView.querySelectorAll("path.route-line"), path =>
+      ({path, box: path.getBoundingClientRect()}));
+    for (const [pane, canvas] of samples) {
+      if (drawer.contains(pane) && !drawer.classList.contains("show")) continue;
+      const r = pane.getBoundingClientRect();
+      if (!r.width || !r.height || !canvas.width || (globe && !globeBox)) continue;
+      if (source.width < canvas.width) source.width = canvas.width;
+      if (source.height < canvas.height) source.height = canvas.height;
+      const ctx = source.getContext("2d");
+      ctx.resetTransform();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const overlaps = b => b.right >= r.left && b.left <= r.right && b.bottom >= r.top && b.top <= r.bottom;
+      if (globeBox && overlaps(globeBox)) {
+        const args = [globeBox.left - r.left, globeBox.top - r.top, globeBox.width, globeBox.height];
+        ctx.drawImage(snapshot, ...args);
+        if (ink?.width) ctx.drawImage(ink, ...args);
+      }
+      for (const {tile, box} of tiles) {
+        if (overlaps(box) && tile.naturalWidth) {
+          ctx.drawImage(tile, box.left - r.left, box.top - r.top, box.width, box.height);
+        }
+      }
+      for (const {path, box} of routes) {
+        if (!overlaps(box)) continue;
+        const m = path.getScreenCTM();
+        if (!m) continue;
+        const style = getComputedStyle(path);
+        ctx.setTransform(m.a, m.b, m.c, m.d, m.e - r.left, m.f - r.top);
+        ctx.lineWidth = parseFloat(style.strokeWidth);
+        ctx.strokeStyle = style.stroke;
+        ctx.globalAlpha = Number(style.strokeOpacity);
+        ctx.lineCap = "round";
+        ctx.setLineDash(style.strokeDasharray === "none" ? [] : style.strokeDasharray.split(",").map(parseFloat));
+        ctx.lineDashOffset = parseFloat(style.strokeDashoffset);
+        ctx.stroke(new Path2D(path.getAttribute("d")));
+      }
+      ctx.globalAlpha = 1;
+      refract(canvas);
+      if ((globeBox && overlaps(globeBox)) || tiles.some(t => overlaps(t.box))) {
+        pane.dataset.lgRefraction = "canvas";
+      } else if (pane.dataset.lgRefraction === "canvas") delete pane.dataset.lgRefraction;
+    }
+  }
+  if (canvasFallback) {
+    offlineMap.addEventListener("flightlog:globe-surface", captureGlobe);
+    offlineMap.addEventListener("flightlog:globe-ink", schedulePaint);
+    new MutationObserver(schedulePaint).observe(mapView, {attributes:true, attributeFilter:["class","style"]});
+    new MutationObserver(schedulePaint).observe(drawer, {attributes:true, attributeFilter:["class","style"]});
+    drawerContent.addEventListener("scroll", schedulePaint, {capture:true, passive:true});
+    new MutationObserver(() => {
+      for (const [pane, canvas] of samples) {
+        const ctx = canvas.getContext("2d");
+        ctx.resetTransform();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (pane.dataset.lgRefraction === "canvas") delete pane.dataset.lgRefraction;
+      }
+      schedulePaint();
+    }).observe(document.documentElement, {attributes:true, attributeFilter:["data-basemap"]});
+    reduced.addEventListener("change", schedulePaint);
+    window.addEventListener("resize", schedulePaint);
+  }
+
+  const targets = ".main-nav, .basemap-switch, .map-fit, .map-hud, .map-legend, .top-actions .lg, .offline-globe-tools, .map-gesture-hint, #drawer, .modal.lg--thick";
+  let nextId = 0;
+  function attachLens(pane) {
+    if (canvasFallback) {
+      const canvas = document.createElement("canvas");
+      canvas.className = "lg-sample";
+      canvas.width = canvas.height = 0;
+      canvas.setAttribute("aria-hidden", "true");
+      pane.append(canvas);
+      samples.set(pane, canvas);
+      const observer = new ResizeObserver(() => {
+        canvas.width = pane.offsetWidth;
+        canvas.height = pane.offsetHeight;
+        schedulePaint();
+      });
+      observer.observe(pane);
+      return () => {
+        observer.disconnect();
+        samples.delete(pane);
+        delete pane.dataset.lgRefraction;
+        canvas.remove();
+      };
+    }
+    const id = "lg-dist-" + nextId++;
+    const filter = make("filter", {id, x: 0, y: 0, filterUnits: "userSpaceOnUse", primitiveUnits: "userSpaceOnUse", "color-interpolation-filters": "sRGB"});
+    const map = make("feImage", {x: 0, y: 0, preserveAspectRatio: "none", result: "lens"});
+    const normalize = make("feComponentTransfer", {in: "lens", result: "offsets"});
+    for (const channel of ["R", "G"]) {
+      normalize.append(make("feFunc" + channel, {type: "linear", slope: 255 / 254, intercept: -1 / 254}));
+    }
+    filter.append(map, normalize,
+      make("feDisplacementMap", {in: "SourceGraphic", in2: "offsets", scale, xChannelSelector: "R", yChannelSelector: "G", result: "bent"}),
+      make("feGaussianBlur", {in: "bent", stdDeviation: pane.matches(".modal") ? 7 : pane.matches(".drawer") ? 3.2 : 1.8, edgeMode: "duplicate", result: "soft"}),
+      make("feColorMatrix", {in: "lens", values: "0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0", result: "rim"}),
+      make("feComposite", {in: "bent", in2: "rim", operator: "in", result: "clearEdge"}),
+      make("feComposite", {in: "soft", in2: "rim", operator: "out", result: "center"}),
+      make("feComposite", {in: "clearEdge", in2: "center", operator: "arithmetic", k2: 1, k3: 1})
+    );
+    defs.append(filter);
+    let lastSize;
+    const observer = new ResizeObserver(() => {
+      const w = pane.offsetWidth, h = pane.offsetHeight;
+      if (!w || !h) return;
+      const radius = Math.min(parseFloat(getComputedStyle(pane).borderTopLeftRadius), w / 2, h / 2);
+      const size = [w, h, radius].join(":");
+      if (size === lastSize) return;
+      lastSize = size;
+      for (const node of [filter, map]) {
+        node.setAttribute("width", w);
+        node.setAttribute("height", h);
+      }
+      map.setAttribute("href", lensMap(w, h, radius));
+      pane.style.setProperty("--lg-filter", "url(#" + id + ")");
+      pane.dataset.lgRefraction = "svg";
+    });
+    observer.observe(pane);
+    return () => {
+      observer.disconnect();
+      pane.style.removeProperty("--lg-filter");
+      delete pane.dataset.lgRefraction;
+      filter.remove();
+    };
+  }
+  document.querySelectorAll(targets).forEach(attachLens);
+
+  // Keep the drawer lens mounted across list/detail changes. Only visible
+  // tickets need their own displacement map or a WebKit canvas.
+  const cardLenses = new Map();
+  const visibleCards = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (isIntersecting && drawerContent.contains(target)) {
+        if (!cardLenses.has(target)) cardLenses.set(target, attachLens(target));
+      } else {
+        cardLenses.get(target)?.();
+        cardLenses.delete(target);
+      }
+    }
+  }, {root: drawer});
+  new MutationObserver(() => {
+    visibleCards.disconnect();
+    for (const detach of cardLenses.values()) detach();
+    cardLenses.clear();
+    drawerContent.querySelectorAll("[data-lg-lens]").forEach(card => visibleCards.observe(card));
+  }).observe(drawerContent, {childList: true});
+
+  let offlineTip, detachTip;
+  function syncOfflineTip() {
+    const next = offlineMap.querySelector(".offline-globe-tip");
+    if (next === offlineTip) return;
+    detachTip?.();
+    offlineTip = next;
+    detachTip = next ? attachLens(next) : null;
+  }
+  new MutationObserver(syncOfflineTip).observe(offlineMap, {childList: true});
+  syncOfflineTip();
+
+  // Leaflet creates these panes on hover and removes them on mouseout.
+  const lenses = new WeakMap();
+  function connectLeaflet(instance) {
+    const zoom = instance.getContainer().querySelector(".leaflet-control-zoom");
+    if (zoom) attachLens(zoom);
+    if (canvasFallback) {
+      instance.on("move zoomend resize layeradd layerremove tooltipopen", schedulePaint);
+      instance.getContainer().addEventListener("load", schedulePaint, true);
+    }
+    instance.on("tooltipopen", ({tooltip}) => {
+      const pane = tooltip.getElement();
+      if (pane?.matches(".flight-tip") && !lenses.has(tooltip)) lenses.set(tooltip, attachLens(pane));
+    });
+    instance.on("tooltipclose", ({tooltip}) => {
+      lenses.get(tooltip)?.();
+      lenses.delete(tooltip);
+    });
+  }
+  if (map) connectLeaflet(map);
+  else document.addEventListener("flightlog:leaflet-ready", e => connectLeaflet(e.detail), { once: true });
 })();
 
-
-
-/* Optional appearance menu. Omit #themeToggle to omit the entire component. */
-(function () {
- const root=document.documentElement, button=document.getElementById('themeToggle');
- if(!button) return;
- const zh=document.documentElement.lang.startsWith('zh');
- const title=zh?'外观设置':'Appearance', light=zh?'浅色':'Light', dark=zh?'深色':'Dark';
- const label=zh?'玻璃透明度':'Glass transparency';
- button.setAttribute('aria-label',title);
- button.setAttribute('aria-controls','lgAppearance');
- button.setAttribute('aria-expanded','false');
- const panel=document.createElement('section');
- panel.id='lgAppearance'; panel.className='lg-appearance'; panel.setAttribute('popover','auto');
- panel.setAttribute('aria-label',title);
- panel.innerHTML='<h2>'+title+'</h2><div class="lg-theme-options"><button type="button" class="lg-chip" data-lg-theme="light">'+light+'</button><button type="button" class="lg-chip" data-lg-theme="dark">'+dark+'</button></div><label for="lgTransparency">'+label+'</label><input id="lgTransparency" type="range" min="5" max="95" value="40">';
- document.body.append(panel);
- const slider=panel.querySelector('input');
- let customized=false;
- function syncTheme(){
-   const theme=root.dataset.theme || (matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
-   panel.querySelectorAll('[data-lg-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lgTheme===theme)));
-   if(!customized) slider.value=Math.round((1-parseFloat(getComputedStyle(root).getPropertyValue('--lg-tint-a')))*100);
- }
- syncTheme();
- function place(){
-   const r=button.getBoundingClientRect();
-   panel.style.left=Math.max(12,Math.min(innerWidth-panel.offsetWidth-12,r.right-panel.offsetWidth))+'px';
-   panel.style.top=Math.max(12,Math.min(innerHeight-panel.offsetHeight-12,r.bottom+10))+'px';
- }
- button.addEventListener('click',()=>{panel.togglePopover();if(panel.matches(':popover-open'))place();});
- panel.addEventListener('toggle',()=>button.setAttribute('aria-expanded',String(panel.matches(':popover-open'))));
- panel.querySelectorAll('[data-lg-theme]').forEach(b=>b.addEventListener('click',()=>{root.dataset.theme=b.dataset.lgTheme;syncTheme();document.dispatchEvent(new Event('lg:theme'));}));
- slider.addEventListener('input',()=>{customized=true;root.style.setProperty('--lg-tint-a',String(1-Number(slider.value)/100));});
- document.addEventListener('keydown',e=>{if(e.key==='Escape' && panel.matches(':popover-open')){panel.hidePopover();button.focus();e.preventDefault();}});
- panel.addEventListener('focusout',e=>{if(e.relatedTarget && !panel.contains(e.relatedTarget) && e.relatedTarget!==button)panel.hidePopover();});
- window.addEventListener('resize',()=>{if(panel.matches(':popover-open'))place();});
- document.addEventListener('scroll',()=>{if(panel.matches(':popover-open'))place();},true);
- matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{syncTheme();document.dispatchEvent(new Event('lg:theme'));});
-})();
-
-/* Optional shared selection; links keep keyboard and navigation semantics. */
-(function () {
- const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- document.querySelectorAll('[data-lg-nav]').forEach(nav=>{
-  const source=nav.querySelector(':scope > .lg-nav-items'), lens=nav.querySelector(':scope > .lg-selection');
-  const links=[...source.querySelectorAll('a[href^="#"]')];
-  const targets=links.map(a=>document.querySelector(a.getAttribute('href')));
-  let selected=0,drag=null,scrollFrame=0,scrolling=false;
-  function moved(){document.dispatchEvent(new Event('lg:move'));}
-  function box(i){const a=links[i].getBoundingClientRect(),n=nav.getBoundingClientRect();return{x:a.left-n.left-nav.clientLeft-3,y:a.top-n.top-nav.clientTop-3,w:a.width+6,h:a.height+6};}
-  function axis(){const first=box(0),last=box(links.length-1);return Math.abs(last.y-first.y)>Math.abs(last.x-first.x)?'y':'x';}
-  function destination(i){
-   const margin=parseFloat(getComputedStyle(targets[i]).scrollMarginTop);
-   const offset=margin || (axis()==='y'?24:nav.offsetHeight+24);
-   return Math.max(0,Math.min(document.documentElement.scrollHeight-innerHeight,targets[i].getBoundingClientRect().top+scrollY-offset));
+// Track just the illuminated surface. Touch uses the same feedback as a pointer.
+(() => {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (prefers-contrast: more)");
+  let pending, frame;
+  function illuminate(event) {
+    if (reduced.matches) return;
+    const pane = event.target.closest?.(".lg--thin, .top-actions .lg");
+    if (!pane) return;
+    pending = {pane, x: event.clientX, y: event.clientY};
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const {pane, x, y} = pending;
+      const rect = pane.getBoundingClientRect();
+      pane.style.setProperty("--mx", (x - rect.left) + "px");
+      pane.style.setProperty("--my", (y - rect.top) + "px");
+    });
   }
-  function place(i){const b=box(i);Object.assign(lens.style,{width:b.w+'px',height:b.h+'px',transform:`translate(${b.x}px,${b.y}px)`});moved();}
-  function mark(i){selected=i;links.forEach((a,j)=>j===i?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));place(i);}
-  function stopScroll(){cancelAnimationFrame(scrollFrame);scrollFrame=0;scrolling=false;}
-  function go(i){
-   stopScroll();mark(i);
-   const start=scrollY,top=destination(i);
-   if(reduced.matches){window.scrollTo({top,behavior:'instant'});return;}
-   scrolling=true;const began=performance.now();
-   function step(now){const t=Math.min(1,(now-began)/350);window.scrollTo({top:start+(top-start)*(1-Math.pow(1-t,3)),behavior:'instant'});if(t<1)scrollFrame=requestAnimationFrame(step);else{scrolling=false;scrollFrame=0;}}
-   scrollFrame=requestAnimationFrame(step);
-  }
-  links.forEach((a,i)=>a.addEventListener('click',e=>{e.preventDefault();go(i);}));
-  lens.addEventListener('pointerdown',e=>{
-   if(!e.isPrimary||e.button!==0)return;
-   stopScroll();const direction=axis();
-   drag={id:e.pointerId,axis:direction,start:direction==='x'?e.clientX:e.clientY,box:box(selected),target:selected};lens.setPointerCapture(e.pointerId);
-  });
-  lens.addEventListener('pointermove',e=>{
-   if(!drag||drag.id!==e.pointerId)return;
-   e.preventDefault();const a=drag.axis,d=(a==='x'?e.clientX:e.clientY)-drag.start;
-   const position=Math.max(box(0)[a],Math.min(box(links.length-1)[a],drag.box[a]+d));
-   drag.target=links.map((_,i)=>i).reduce((x,y)=>Math.abs(box(x)[a]-position)<Math.abs(box(y)[a]-position)?x:y);
-   lens.style.transform=`translate(${a==='x'?position:drag.box.x}px,${a==='y'?position:drag.box.y}px)`;moved();
-  });
-  function end(commit){if(!drag)return;const state=drag;drag=null;if(lens.hasPointerCapture(state.id))lens.releasePointerCapture(state.id);if(commit)go(state.target);else place(selected);}
-  lens.addEventListener('pointerup',()=>end(true));lens.addEventListener('pointercancel',()=>end(false));lens.addEventListener('lostpointercapture',()=>end(false));
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'){end(false);stopScroll();}else if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(e.key))stopScroll();});
-  window.addEventListener('wheel',stopScroll,{passive:true});window.addEventListener('touchstart',stopScroll,{passive:true});
-  window.addEventListener('scroll',()=>{if(scrolling||drag)return;let i=0;targets.forEach((_,j)=>{if(destination(j)<=scrollY+2)i=j;});if(i!==selected)mark(i);},{passive:true});
-  new ResizeObserver(()=>{end(false);place(selected);}).observe(source);
-  mark(0);
- });
+  document.addEventListener("pointermove", illuminate, {passive: true});
+  document.addEventListener("pointerdown", illuminate, {passive: true});
 })();

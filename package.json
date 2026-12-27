@@ -1,6 +1,6 @@
 {
   "name": "flightlog",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "description": "航迹 FlightLog · 个人飞行日志",
   "main": "electron/main.js",
   "author": "henry_ji",
@@ -26,14 +26,25 @@
       "styles.css",
       "js/**/*",
       "vendor/**/*",
+      "ios/FlightLog/LandMask.png",
       "electron/**/*",
       "package.json"
     ],
     "asar": true,
     "mac": {
       "target": [
-        { "target": "dmg", "arch": ["arm64"] },
-        { "target": "zip", "arch": ["arm64"] }
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
       ],
       "category": "public.app-category.travel",
       "icon": "build/icon.png",

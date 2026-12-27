@@ -6,6 +6,7 @@ const settings = loadSettings();
 let currentView = "map";
 let editingId = null;
 let drawerFlightId = null;
+let drawerList = null;
 const hiddenAirlines = new Set();
 const logFilters = { q: "", airline: "", year: "", sort: "date-desc" };
 
@@ -41,7 +42,7 @@ function toast(msg, type = "info", action) {
   Motion.set(el, "o", 0); Motion.set(el, "y", 16); Motion.set(el, "s", .96);
   applyT();
   Motion.animate(el, "o", 1, { fade: true, response: .25, apply: applyT });
-  Motion.animate(el, "y", 0, { damping: 1, response: .32, rest: .3, restV: 3, apply: applyT });
+  Motion.animate(el, "y", 0, { damping: .83, response: .37, rest: .3, restV: 3, apply: applyT });
   Motion.animate(el, "s", 1, { damping: 1, response: .32, rest: .003, restV: .03, apply: applyT });
   let gone = false;
   const dismiss = () => {
@@ -56,6 +57,8 @@ function toast(msg, type = "info", action) {
 
 /* ============ 弹簧接线：抽屉 / 弹窗 / 分段指示块 ============ */
 const drawerEl = $("drawer"), scrimEl = $("drawer-scrim"), mainEl = document.querySelector("main");
+const drawerContent = $("drawer-content");
+const logPage = $("view-log"), drawerTopbar = document.querySelector(".topbar");
 let drawerW = 0;
 const drawerWidth = () => drawerW || (drawerW = drawerEl.offsetWidth);
 const drawerClosed = () => drawerWidth() + 60;
@@ -64,14 +67,26 @@ function writeDrawer(px) {
   drawerEl.style.transform = `translateX(${px}px)`;
   const p = Math.max(0, Math.min(1, 1 - px / drawerWidth()));
   scrimEl.style.opacity = p;
+  // Move the fade with the same spring as the panel, including interrupted drags.
+  if (p > 0) {
+    logPage.style.setProperty("--covered", (drawerWidth() - px) + "px");
+    logPage.style.setProperty("--log-alpha", 1 - .55 * p);
+    drawerTopbar.style.setProperty("--bar-alpha", 1 - .5 * p);
+  } else {
+    logPage.style.removeProperty("--covered");
+    logPage.style.removeProperty("--log-alpha");
+    drawerTopbar.style.removeProperty("--bar-alpha");
+  }
   mainEl.style.transform = p > 0 ? `scale(${1 - .02 * p})` : "";
 }
 function springDrawerOpen() {
+  drawerEl.inert = false;
   drawerEl.classList.add("show");
   scrimEl.classList.add("show");
   Motion.animate(drawerEl, "x", 0, { damping: 1, response: .38, rest: .5, restV: 5, apply: writeDrawer });
 }
 function closeDrawer(opts = {}) {
+  drawerEl.inert = true;
   Motion.animate(drawerEl, "x", drawerClosed(), {
     damping: opts.damping ?? 1, response: .32, velocity: opts.velocity ?? 0,
     rest: .5, restV: 5, apply: writeDrawer,
@@ -81,15 +96,19 @@ function closeDrawer(opts = {}) {
       drawerEl.style.transform = "";
       scrimEl.style.opacity = "";
       mainEl.style.transform = "";
+      drawerContent.replaceChildren();
     }
   });
   drawerFlightId = null;
+  drawerList = null;
 }
 
 const isSheet = () => matchMedia("(max-width: 720px)").matches;
 function openModalMotion(wrap) {
   const modal = wrap.querySelector(".modal");
+  wrap.classList.remove("closing");
   wrap.classList.add("show");
+  wrap.scrollTop = 0;
   Motion.set(wrap, "o", 0, v => { wrap.style.opacity = v; });
   Motion.animate(wrap, "o", 1, { fade: true, response: .25, apply: v => { wrap.style.opacity = v; } });
   if (isSheet()) {
@@ -106,10 +125,11 @@ function openModalMotion(wrap) {
 }
 function closeModal(id, opts = {}) {
   const wrap = $(id);
-  if (!wrap.classList.contains("show")) return;
+  if (!wrap.classList.contains("show") || wrap.classList.contains("closing")) return;
+  wrap.classList.add("closing");
   const modal = wrap.querySelector(".modal");
   const finish = () => {
-    wrap.classList.remove("show");
+    wrap.classList.remove("show", "closing");
     wrap.style.opacity = "";
     modal.style.transform = "";
     modal.style.opacity = "";
@@ -136,40 +156,19 @@ function segMove(container, ind, btn, instant = false) {
   };
   for (const k of ["sx", "sy", "sw", "sh"]) {
     if (instant) Motion.set(container, k, target[k]);
-    else Motion.animate(container, k, target[k], { damping: 1, response: .32, rest: .3, restV: 3, apply });
+    else Motion.animate(container, k, target[k], { damping: .83, response: .37, rest: .3, restV: 3, apply });
   }
   apply();
 }
 const navEl = $("main-nav"), baseEl = document.querySelector(".basemap-switch");
-const navInd = document.createElement("span"); navInd.className = "lg lg--overlay seg-ind"; navEl.prepend(navInd);
-const baseInd = document.createElement("span"); baseInd.className = "lg lg--overlay seg-ind"; baseEl.prepend(baseInd);
-// 指示块 pointer-events:none，聚光坐标需从胶囊换算到指示块本地坐标
-navEl.addEventListener("pointermove", e => {
-  const r = navInd.getBoundingClientRect();
-  navInd.style.setProperty("--mx", (e.clientX - r.left) + "px");
-  navInd.style.setProperty("--my", (e.clientY - r.top) + "px");
-});
-baseEl.addEventListener("pointermove", e => {
-  const r = baseInd.getBoundingClientRect();
-  baseInd.style.setProperty("--mx", (e.clientX - r.left) + "px");
-  baseInd.style.setProperty("--my", (e.clientY - r.top) + "px");
-});
-// 动态渲染的玻璃卡片错过 snippet 加载时的一次性指针绑定，用委托补聚光坐标
-if (matchMedia("(hover: hover) and (pointer: fine)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  document.addEventListener("pointermove", e => {
-    const el = e.target.closest?.(".lg");
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--mx", (e.clientX - r.left) + "px");
-    el.style.setProperty("--my", (e.clientY - r.top) + "px");
-  });
-}
+const navInd = document.createElement("span"); navInd.className = "seg-ind"; navEl.prepend(navInd);
+const baseInd = document.createElement("span"); baseInd.className = "seg-ind"; baseEl.prepend(baseInd);
 // 浏览器页面级缩放手势全局禁用；地图捏合由 Leaflet touchZoom 与 onMapWheel 自行接管
 document.addEventListener("wheel", e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 document.addEventListener("gesturestart", e => e.preventDefault(), { passive: false });
 document.addEventListener("gesturechange", e => e.preventDefault(), { passive: false });
 document.addEventListener("touchmove", e => {
-  if (e.touches.length > 1 && !e.target.closest?.(".leaflet-container")) e.preventDefault();
+  if (e.touches.length > 1 && !e.target.closest?.(".leaflet-container, .offline-globe")) e.preventDefault();
 }, { passive: false });
 function moveNavInd(instant = false) {
   const b = navEl.querySelector(".nav-btn.active");
@@ -180,14 +179,42 @@ function moveBaseInd(instant = false) {
   if (b) segMove(baseEl, baseInd, b, instant);
 }
 
+// 外观只保存在当前设备，地图按底图决定控件配色。
+const appearanceKey = "flightlog.appearance";
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const appearance = $("appearance");
+function applyAppearance() {
+  const mode = appearance.querySelector(":checked").value;
+  const dark = mode === "dark" || (mode === "auto" && systemDark.matches);
+  document.documentElement.dataset.theme = currentView === "map" || dark ? "dark" : "light";
+}
+function restoreAppearance(value) {
+  const inputs = appearance.querySelectorAll("input");
+  const choice = Array.from(inputs).find(input => input.value === value);
+  (choice || inputs[0]).checked = true;
+  applyAppearance();
+}
+try { restoreAppearance(localStorage.getItem(appearanceKey)); } catch { restoreAppearance(null); }
+appearance.addEventListener("change", event => {
+  applyAppearance();
+  try { localStorage.setItem(appearanceKey, event.target.value); }
+  catch { toast("外观已切换，但未能保存到本机", "info"); }
+});
+systemDark.addEventListener("change", applyAppearance);
+window.addEventListener("storage", event => {
+  if (event.key === appearanceKey) restoreAppearance(event.newValue);
+});
+
 /* ============ 视图切换 ============ */
 function switchView(view) {
+  if (currentView !== view && (drawerList || drawerFlightId)) closeDrawer();
   currentView = view;
+  applyAppearance();
   document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === view));
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === `view-${view}`));
   if (view === "map") {
     ensureMap();
-    setTimeout(() => map && map.invalidateSize(), 60);
+    setTimeout(resizeCurrentMap, 60);
   }
   if (view === "log") renderLog();
   if (view === "stats") renderStatsView();
@@ -203,8 +230,9 @@ document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", (
 
 /* ============ 地图 ============ */
 let map = null, routeLayer = null, airportLayer = null, baseLayer = null, labelLayer = null;
-let currentBase = "dark";
 let tileWarned = false;
+const DEFAULT_BASEMAP = "globe", BASEMAP_KEY = "flightlog.basemap.v1";
+let currentBasemap = null, offlineGlobe = null, offlineCamera = null;
 
 const BASEMAPS = {
   dark: {
@@ -225,6 +253,7 @@ const BASEMAPS = {
 
 let pinchSnapTimer = 0, lastWheelTs = 0;
 function onMapWheel(e) {
+  if (!map || currentBasemap === DEFAULT_BASEMAP) return;
   e.preventDefault();
   const now = performance.now();
   const gap = now - lastWheelTs;
@@ -253,7 +282,7 @@ function onMapWheel(e) {
   }
 }
 
-function ensureMap() {
+function buildOnlineMap() {
   if (map) return;
   map = L.map("map", {
     center: [32, 105], zoom: 3, minZoom: 1.5, maxZoom: 18, zoomSnap: .5,
@@ -267,24 +296,37 @@ function ensureMap() {
   L.control.zoom({ position: "topright" }).addTo(map);
   routeLayer = L.layerGroup().addTo(map);
   airportLayer = L.layerGroup().addTo(map);
-  setBasemap("dark");
-  syncAirlineVars();
-  renderMapRoutes();
-  renderHUD();
-  renderLegend();
-  fitAllRoutes(false);
+  document.dispatchEvent(new CustomEvent("flightlog:leaflet-ready", { detail: map }));
 }
 
-function setBasemap(key) {
-  currentBase = key;
-  if (baseLayer) map.removeLayer(baseLayer);
+function resizeCurrentMap() {
+  if (currentBasemap === DEFAULT_BASEMAP) offlineGlobe?.resize();
+  else map?.invalidateSize();
+}
+
+function ensureMap() {
+  if (currentBasemap) return;
+  let initial = DEFAULT_BASEMAP;
+  try {
+    const saved = localStorage.getItem(BASEMAP_KEY);
+    if (Object.hasOwn(BASEMAPS, saved)) initial = saved;
+  } catch (e) { /* 没有可读的本机设置，保持离线默认 */ }
+  syncAirlineVars();
+  setBasemap(initial);
+  renderHUD();
+  renderLegend();
+}
+function clearOnlineTiles() {
+  if (baseLayer) { map.removeLayer(baseLayer); baseLayer = null; }
   if (labelLayer) { map.removeLayer(labelLayer); labelLayer = null; }
+}
+function installOnlineTiles(key) {
   const b = BASEMAPS[key];
   /* fadeAnimation:false —— 水平 pan 跨越 ±180° 时中心会跳回 360°，
      若开启瓦片淡入，整幅底图会被当作新瓦片重新淡入而闪烁；关闭后相同瓦片瞬时替换，画面连续。 */
   baseLayer = L.tileLayer(b.url, { ...b.opts, fadeAnimation: false });
   baseLayer.on("tileerror", () => {
-    if (!tileWarned) {
+    if (currentBasemap === key && !tileWarned) {
       tileWarned = true;
       toast("部分底图瓦片加载失败（网络原因），可切换其他底图", "info");
     }
@@ -293,12 +335,67 @@ function setBasemap(key) {
   if (b.labels) {
     labelLayer = L.tileLayer(b.labels, { maxNativeZoom: 16, maxZoom: 19, opacity: .9, fadeAnimation: false }).addTo(map);
   }
-  document.querySelectorAll(".basemap-switch button").forEach(btn =>
-    btn.classList.toggle("active", btn.dataset.base === key));
-  moveBaseInd();
 }
-document.querySelectorAll(".basemap-switch button").forEach(btn =>
-  btn.addEventListener("click", () => setBasemap(btn.dataset.base)));
+
+function setBasemap(key, save = false) {
+  if (key !== DEFAULT_BASEMAP && !Object.hasOwn(BASEMAPS, key)) return;
+  if (save) {
+    try { localStorage.setItem(BASEMAP_KEY, key); } catch (e) { /* 仍允许当前会话切换 */ }
+  }
+  if (key === currentBasemap) return;
+  currentBasemap = key;
+  document.documentElement.dataset.basemap = key;
+  baseEl.querySelectorAll("button").forEach(btn => {
+    const on = btn.dataset.base === key;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", String(on));
+  });
+  moveBaseInd();
+  const offline = key === DEFAULT_BASEMAP;
+  if (offline) clearOnlineTiles();
+  $("map").hidden = offline;
+  $("offline-map").hidden = !offline;
+  $("offline-globe-tools").hidden = !offline;
+  $("map-gesture-text").textContent = offline
+    ? "拖动旋转 · 捏合 / 滚轮缩放"
+    : "双指平移 · 捏合缩放　|　滚轮缩放";
+  $("btn-pan-dir").hidden = offline;
+  if (offline) {
+    const native = window.flightlogNative;
+    const textureURL = typeof native?.getOfflineLandMask === "function"
+      ? native.getOfflineLandMask() : "ios/FlightLog/LandMask.png";
+    try {
+      offlineGlobe = new OfflineGlobeMap($("offline-map"), {
+        textureURL, camera: offlineCamera, panDirection: () => settings.panDir,
+        tooltip: globeTooltip, select: selectGlobeFeature
+      });
+    } catch (error) {
+      const status = document.createElement("div");
+      status.className = "offline-globe-status";
+      status.setAttribute("role", "status");
+      status.textContent = "此设备无法打开本地地球，可手动切换到其他底图。";
+      $("offline-map").replaceChildren(status);
+    }
+    renderMapRoutes();
+    return;
+  }
+  if (offlineGlobe) {
+    offlineCamera = offlineGlobe.getCamera();
+    offlineGlobe.destroy();
+    offlineGlobe = null;
+  }
+  const firstOnline = !map;
+  buildOnlineMap();
+  clearOnlineTiles();
+  map.invalidateSize({ pan: false });
+  if (firstOnline) fitAllRoutes(false);
+  installOnlineTiles(key);
+  renderMapRoutes();
+}
+baseEl.querySelectorAll("button").forEach(btn =>
+  btn.addEventListener("click", () => setBasemap(btn.dataset.base, true)));
+$("offline-zoom-in").addEventListener("click", () => { offlineGlobe?.zoom(1.32); offlineGlobe?.refresh(); });
+$("offline-zoom-out").addEventListener("click", () => { offlineGlobe?.zoom(1 / 1.32); offlineGlobe?.refresh(); });
 
 /* 墨卡托投影下跨赤道大圆几乎呈直线，故在大圆基础上叠加屏幕比例弧高；
    弧高设上限，放大后收敛贴合真实航径。zoomend 时重算。
@@ -359,7 +456,7 @@ function routeTipHTML(a, b, flights) {
     const ac = aircraftShort(f.aircraft);
     const acChip = ac ? `<span class="tc-ac" title="${esc(f.aircraft)}">${esc(ac)}</span>` : "";
     return `<div class="tip-card" style="--c:var(--al-${al.code}, ${al.color})">
-      <div class="tc-head">${airlineLogoHTML(al.code)}<b>${esc(f.num)}</b><span>${esc(f.date)}</span></div>
+      <div class="tc-head">${airlineLogoHTML(al.code)}<b>${esc(String(f.num ?? "").trim())}</b><span class="tc-date">${esc(f.date)}</span></div>
       <div class="tc-meta${delay ? " has-delay" : ""}"><span class="tc-times">${esc(f.depTime || "--:--")} → ${esc(f.arrTime || "--:--")} · ${fmtDurationShort(f.durationMin)}</span>${delay}${acChip}</div>
     </div>`;
   }).join("");
@@ -377,22 +474,31 @@ function syncAirlineVars(code) {
     const al = airlineInfo(c);
     root.setProperty(`--al-${c}`, al.color);
     root.setProperty(`--al2-${c}`, al.color2 || al.color);
+    if (code && offlineGlobe) offlineGlobe.updateAirline(al);
   }
 }
 
+function airportTipHTML(ap, code, count) {
+  return `<b>${esc(code)}</b> · ${esc(ap.city)}<br><span class="tip-sub">${esc(ap.name)} · 起降 ${count} 次</span>`;
+}
+
+function globeTooltip({ type, item }) {
+  return type === "route"
+    ? routeTipHTML(item.a, item.b, item.flights)
+    : airportTipHTML(item, item.code, item.count);
+}
+
+function selectGlobeFeature({ type, item }) {
+  if (type === "route") openMapDrawer(item.a.code, item.b.code);
+  else openMapDrawer(item.code);
+}
+
 function renderMapRoutes() {
-  if (!map) return;
-  routeLayer.clearLayers();
-  airportLayer.clearLayers();
+  if (!currentBasemap) return;
+  const offline = currentBasemap === DEFAULT_BASEMAP;
+  if (offline ? !offlineGlobe : !routeLayer) return;
   const aps = getAirports();
-  const visits = {};
-
-  /* 极小比例下一屏可见多个世界：矢量不随底图自动平铺，故按 ±360° 渲染副本。
-     中心已回绕至 [-180,180]，副本数取 ceil(视口宽 / 2倍世界宽) 即可覆盖任意中心，与中心无关，pan 时无需重绘。 */
-  const worldWidthPx = 256 * Math.pow(2, map.getZoom());
-  const copies = Math.ceil(map.getSize().x / (2 * worldWidthPx));
-  const shift = (pts, k) => k === 0 ? pts : pts.map(p => L.latLng(p.lat, p.lng + 360 * k));
-
+  const visits = {}, visibleVisits = {};
   const pairs = {};
   for (const f of state.flights) {
     const a = aps[f.dep], b = aps[f.arr];
@@ -401,12 +507,30 @@ function renderMapRoutes() {
     visits[f.arr] = (visits[f.arr] || 0) + 1;
     const al = airlineInfo(f.airline, f.airlineName);
     if (hiddenAirlines.has(al.code)) continue;
+    visibleVisits[f.dep] = (visibleVisits[f.dep] || 0) + 1;
+    visibleVisits[f.arr] = (visibleVisits[f.arr] || 0) + 1;
     const k = [f.dep, f.arr].sort().join("-");
     const p = pairs[k] || (pairs[k] = { a, b, flights: [], counts: {} });
     p.flights.push(f);
     (p.counts[al.code] || (p.counts[al.code] = { al, n: 0 })).n++;
   }
 
+  if (offline) {
+    const pins = counts => Object.entries(counts)
+      .map(([code, count]) => ({ ...aps[code], code, count }))
+      .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+    offlineGlobe.setData(Object.values(pairs).map(({ a, b, flights, counts }) => ({
+      a, b, flights, points: greatCirclePoints(a, b, 96), total: flights.length,
+      colors: Object.values(counts).sort((x, y) => y.n - x.n)
+    })), pins(visibleVisits), pins(visits));
+    return;
+  }
+  routeLayer.clearLayers();
+  airportLayer.clearLayers();
+  /* 低缩放级别可见多个世界，按 ±360° 渲染必要的矢量副本。 */
+  const worldWidthPx = 256 * Math.pow(2, map.getZoom());
+  const copies = Math.ceil(map.getSize().x / (2 * worldWidthPx));
+  const shift = (pts, k) => k === 0 ? pts : pts.map(p => L.latLng(p.lat, p.lng + 360 * k));
   for (const { a, b, flights, counts } of Object.values(pairs)) {
     const total = flights.length;
     const order = Object.values(counts).sort((x, y) => y.n - x.n);
@@ -451,20 +575,23 @@ function renderMapRoutes() {
       }
       /* 透明宽命中线承载悬停/点击：pointer-events:stroke 见 styles.css，避免色段交界处提示框闪烁 */
       const hit = L.polyline(shift(base, k), { color: "#fff", weight: 12, opacity: 0, className: "route-hit" });
-      hit.bindTooltip(tip, { sticky: true, className: "flight-tip tip-multi lg lg--lite", direction: "top", offset: [0, -8] });
+      hit.bindTooltip(tip, { sticky: true, opacity: 1, className: "flight-tip tip-multi lg lg--thin", direction: "top", offset: [0, -8] });
       hit.on("mouseover", e => { dashes.forEach(d => d.ly.setStyle({ weight: d.w1, opacity: 1 })); glow.setStyle({ opacity: .3 }); placeTip(hit, e.latlng); });
       hit.on("mousemove", e => placeTip(hit, e.latlng));
       hit.on("mouseout", () => { dashes.forEach(d => d.ly.setStyle({ weight: d.w0, opacity: d.o0 })); glow.setStyle({ opacity: .14 }); });
-      hit.on("click", () => { switchView("log"); $("log-search").value = a.code; logFilters.q = a.code; renderLog(); });
+      hit.on("click", () => {
+        hit.closeTooltip();
+        openMapDrawer(a.code, b.code);
+      });
       hit.addTo(routeLayer);
     }
   }
 
-  for (const [code, count] of Object.entries(visits)) {
+  for (const [code, count] of Object.entries(visibleVisits)) {
     const ap = aps[code];
     if (!ap) continue;
     const size = Math.min(8 + count * 2.2, 20);
-    const tip = `<b>${esc(code)}</b> · ${esc(ap.city)}<br><span class="tip-sub">${esc(ap.name)} · 起降 ${count} 次</span>`;
+    const tip = airportTipHTML(ap, code, count);
     for (let k = -copies; k <= copies; k++) {
       const marker = L.marker([ap.lat, ap.lon + 360 * k], {
         icon: L.divIcon({
@@ -473,12 +600,10 @@ function renderMapRoutes() {
           iconSize: [size, size], iconAnchor: [size / 2, size / 2]
         })
       });
-      marker.bindTooltip(tip, { className: "flight-tip lg lg--lite", direction: "top", offset: [0, -6] });
+      marker.bindTooltip(tip, { opacity: 1, className: "flight-tip lg lg--thin", direction: "top", offset: [0, -6] });
       marker.on("click", () => {
-        switchView("log");
-        $("log-search").value = code;
-        logFilters.q = code;
-        renderLog();
+        marker.closeTooltip();
+        openMapDrawer(code);
       });
       marker.addTo(airportLayer);
     }
@@ -495,8 +620,15 @@ function allRouteBounds() {
   return pts.length ? L.latLngBounds(pts) : null;
 }
 function fitAllRoutes(animate = true) {
+  if (currentBasemap === DEFAULT_BASEMAP) { offlineGlobe?.fit(); return; }
   const b = allRouteBounds();
-  if (b) map.fitBounds(b, { padding: [46, 46], animate });
+  if (b && map) map.fitBounds(b, { padding: [46, 46], animate });
+}
+function focusFlightOnMap(a, b) {
+  const points = greatCirclePoints(a, b, 80);
+  if (currentBasemap === DEFAULT_BASEMAP) {
+    if (offlineGlobe) { offlineGlobe.resize(); offlineGlobe.fit(points); }
+  } else map?.fitBounds(L.latLngBounds(points), { padding: [70, 70] });
 }
 $("btn-fit").addEventListener("click", () => fitAllRoutes(true));
 
@@ -504,10 +636,9 @@ function renderHUD() {
   const totalKm = state.flights.reduce((s, f) => s + (f.distanceKm || 0), 0);
   const totalMin = state.flights.reduce((s, f) => s + (f.durationMin || 0), 0);
   const hud = $("map-hud");
-  // 稳定 DOM：玻璃运行时只在加载时初始化一次 .lg，重建 innerHTML 会丢失光学贴图
   if (!hud.childElementCount) {
     hud.innerHTML = ["段航程", "总距离 KM", "总时长 H"].map(lab =>
-      `<div class="hud-chip lg lg--thin"><span class="hud-num"></span><span class="hud-lab">${lab}</span></div>`).join("");
+      `<div class="hud-chip"><span class="hud-num"></span><span class="hud-lab">${lab}</span></div>`).join("");
   }
   const nums = hud.querySelectorAll(".hud-num");
   nums[0].textContent = state.flights.length;
@@ -524,7 +655,7 @@ function renderLegend() {
   }
   const list = Object.values(counts).sort((a, b) => b.n - a.n);
   $("map-legend").innerHTML = list.map(al => `
-    <button class="legend-chip lg lg--lite ${hiddenAirlines.has(al.code) ? "off" : ""}" data-al="${esc(al.code)}" style="--c:var(--al-${al.code}, ${al.color});--c2:var(--al2-${al.code}, ${al.color2 || al.color})" title="点击显示/隐藏该航司航线">
+    <button class="legend-chip ${hiddenAirlines.has(al.code) ? "off" : ""}" data-al="${esc(al.code)}" style="--c:var(--al-${al.code}, ${al.color});--c2:var(--al2-${al.code}, ${al.color2 || al.color})" title="点击显示/隐藏该航司航线">
       <i></i>${esc(al.short)}<small>${al.n}</small>
     </button>`).join("");
   document.querySelectorAll(".legend-chip").forEach(chip => chip.addEventListener("click", () => {
@@ -549,11 +680,23 @@ function arcSVG(al) {
     <circle cx="3" cy="20" r="2.2" style="fill:${c}"/><circle cx="97" cy="20" r="2.2" style="fill:${c}"/></svg>`;
 }
 
+function matchesRoute(f, a, b) {
+  return (f.dep === a && f.arr === b) || (f.dep === b && f.arr === a);
+}
+
+function newestFlightFirst(a, b) {
+  return b.date.localeCompare(a.date) || (b.depTime || "").localeCompare(a.depTime || "");
+}
+
 function filteredFlights() {
   const aps = getAirports();
   let list = state.flights.slice();
   const q = logFilters.q.trim().toLowerCase();
-  if (q) {
+  const routeQuery = /^([a-z0-9]{3,4})\s*↔\s*([a-z0-9]{3,4})$/.exec(q);
+  if (routeQuery) {
+    const a = routeQuery[1].toUpperCase(), b = routeQuery[2].toUpperCase();
+    list = list.filter(f => matchesRoute(f, a, b));
+  } else if (q) {
     list = list.filter(f => {
       const al = airlineInfo(f.airline, f.airlineName);
       const da = aps[f.dep], aa = aps[f.arr];
@@ -565,7 +708,7 @@ function filteredFlights() {
   if (logFilters.airline) list = list.filter(f => airlineInfo(f.airline, f.airlineName).name === logFilters.airline);
   if (logFilters.year) list = list.filter(f => f.date.startsWith(logFilters.year));
   const cmp = {
-    "date-desc": (a, b) => b.date.localeCompare(a.date) || (b.depTime || "").localeCompare(a.depTime || ""),
+    "date-desc": newestFlightFirst,
     "date-asc": (a, b) => a.date.localeCompare(b.date) || (a.depTime || "").localeCompare(b.depTime || ""),
     "dur-desc": (a, b) => (b.durationMin || 0) - (a.durationMin || 0),
     "dist-desc": (a, b) => (b.distanceKm || 0) - (a.distanceKm || 0)
@@ -630,6 +773,87 @@ function renderStatsView() {
 }
 
 /* ============ 详情抽屉 ============ */
+// 一个机场列出全部进出港航班，两个机场只列出往返航班。
+function openMapDrawer(a, b = null) {
+  offlineGlobe?.hideTip();
+  drawerList = { a, b, scrollTop: 0 };
+  renderMapDrawer();
+}
+
+function matchesMapDrawer(f, { a, b }) {
+  const matches = b ? matchesRoute(f, a, b) : f.dep === a || f.arr === a;
+  return matches && !hiddenAirlines.has(airlineInfo(f.airline, f.airlineName).code);
+}
+
+function drawerHeadingHTML(titleHTML, subtitle, summary) {
+  const detail = !!drawerFlightId;
+  return `<header class="drawer-heading">
+    <div class="drawer-top">
+      <h2${detail ? ' class="drawer-flight"' : ""}>${titleHTML}</h2>
+      ${detail && drawerList ? '<button class="btn-icon lg lg--thin" data-lg-lens id="drawer-back" aria-label="返回航班列表" title="返回航班列表">‹</button>' : ""}
+      <button class="btn-icon lg lg--thin" data-lg-lens id="drawer-close" aria-label="关闭${detail ? "航班详情" : "航班列表"}">✕</button>
+    </div>
+    <div class="drawer-subtitle">${esc(subtitle)}</div>
+    <div class="drawer-summary">${esc(summary)}</div>
+  </header>`;
+}
+
+function routeTicketHTML(f) {
+  const al = airlineInfo(f.airline, f.airlineName);
+  const delay = f.arrDelayMin == null ? "" :
+    `<span class="delay-tag ${delayClass(f.arrDelayMin)}">${fmtDelay(f.arrDelayMin)}</span>`;
+  const time = f.durationMin ? fmtDurationShort(f.durationMin) : "";
+  const equipment = [f.aircraft, f.cabin, f.seat].filter(Boolean).join(" · ");
+  return `<button type="button" class="route-ticket drawer-card lg lg--thin" data-lg-lens data-id="${esc(f.id)}"
+      style="--c:var(--al-${al.code}, ${al.color})">
+    <span class="rt-head">${airlineLogoHTML(f.airline)}<b>${esc(String(f.num ?? "").trim())}</b>
+      <span>${esc(al.short)}</span><time>${esc(f.date)} · ${weekdayCN(f.date)}</time></span>
+    <span class="rt-journey">
+      <span><b>${esc(f.dep)}</b>${esc(f.depTime || "—")}</span>
+      <span class="rt-arc">${arcSVG(al)}<span>${time}</span></span>
+      <span><b>${esc(f.arr)}</b>${esc(f.arrTime || "—")}</span>
+    </span>
+    <span class="rt-foot"><span>${esc(equipment || "航班详情")}</span>${delay}<span class="fr-caret" aria-hidden="true">›</span></span>
+  </button>`;
+}
+
+function renderMapDrawer() {
+  const { a, b, scrollTop } = drawerList;
+  const aps = getAirports();
+  const flights = state.flights.filter(f => matchesMapDrawer(f, drawerList)).sort(newestFlightFirst);
+  if (!flights.length || !aps[a] || (b && !aps[b])) { closeDrawer(); return; }
+  const selected = drawerFlightId || document.activeElement?.closest(".route-ticket")?.dataset.id;
+  drawerFlightId = null;
+  let heading;
+  if (b) {
+    const count = new Set(flights.map(f => f.airline)).size;
+    drawerEl.setAttribute("aria-label", `${a} 往返 ${b} 的航班`);
+    heading = drawerHeadingHTML(`${esc(a)} <span>↔</span> ${esc(b)}`, `${aps[a].city} ↔ ${aps[b].city}`,
+      `${flights.length} 段航班 · ${count} 家航司 · 单程 ${fmtKm(flights[0].distanceKm)} km`);
+  } else {
+    const departures = flights.filter(f => f.dep === a).length;
+    const arrivals = flights.filter(f => f.arr === a).length;
+    drawerEl.setAttribute("aria-label", `${a} 进出港航班`);
+    heading = drawerHeadingHTML(esc(a), aps[a].name || aps[a].city,
+      `${flights.length} 段航班 · 出发 ${departures} 段 · 到达 ${arrivals} 段`);
+  }
+  drawerContent.style.removeProperty("--c");
+  drawerContent.innerHTML = `${heading}
+    <div class="drawer-body route-list">${flights.map(routeTicketHTML).join("")}</div>`;
+  const list = drawerContent.querySelector(".route-list");
+  $("drawer-close").onclick = closeDrawer;
+  list.onclick = event => {
+    const ticket = event.target.closest(".route-ticket");
+    if (!ticket) return;
+    drawerList.scrollTop = list.scrollTop;
+    openDrawer(ticket.dataset.id);
+  };
+  springDrawerOpen();
+  list.scrollTop = scrollTop;
+  const previous = selected && Array.from(list.children).find(el => el.dataset.id === selected);
+  (previous || $("drawer-close")).focus({ preventScroll: true });
+}
+
 function arrDayOffset(f, aps) {
   const da = aps[f.dep], aa = aps[f.arr];
   if (!da || !aa) return 0;
@@ -651,55 +875,54 @@ function openDrawer(id) {
   const al = airlineInfo(f.airline, f.airlineName);
   const da = aps[f.dep], aa = aps[f.arr];
   const dayOff = arrDayOffset(f, aps);
-  const drawer = $("drawer");
-  drawer.innerHTML = `
-    <div class="drawer-band ${al.color2 ? "dual" : ""}" style="--c:var(--al-${al.code}, ${al.color});--c2:var(--al2-${al.code}, ${al.color2 || al.color})"></div>
-    <div class="drawer-inner" style="--c:var(--al-${al.code}, ${al.color})">
-      <div class="drawer-top">
-        <div>
-          <div class="drawer-flight">${airlineLogoHTML(f.airline)}${esc(f.num)}</div>
-          <div class="drawer-airline">${esc(al.name)}${al.code && al.code !== al.name ? " · " + esc(al.code) : ""}</div>
+  drawerEl.setAttribute("aria-label", "航班详情");
+  drawerContent.style.setProperty("--c", `var(--al-${al.code}, ${al.color})`);
+  drawerContent.innerHTML = `
+    ${drawerHeadingHTML(airlineLogoHTML(f.airline) + esc(f.num),
+      al.name + (al.code && al.code !== al.name ? " · " + al.code : ""),
+      `${fmtDateCN(f.date)} · ${weekdayCN(f.date)}`)}
+    <div class="drawer-body">
+      <div class="drawer-card lg lg--thin" data-lg-lens>
+        <div class="drawer-route">
+          <div class="dr-ap"><b>${esc(f.dep)}</b><span>${esc(da ? da.city : "未知机场")}</span><small>${esc(da ? da.name : "")}</small></div>
+          <div class="dr-arc">
+            <svg viewBox="0 0 100 44" preserveAspectRatio="none" aria-hidden="true">
+              ${al.color2 ? `<path d="M5 38 Q50 -12 95 38" transform="translate(0 -1.2)" fill="none" style="stroke:var(--al-${al.code}, ${al.color})" stroke-width="1.4" stroke-dasharray="5 5" opacity=".85" vector-effect="non-scaling-stroke"/>
+              <path d="M5 38 Q50 -12 95 38" transform="translate(0 1.2)" fill="none" style="stroke:var(--al2-${al.code}, ${al.color2})" stroke-width="1.4" stroke-dasharray="5 5" opacity=".85" vector-effect="non-scaling-stroke"/>` : `<path d="M5 38 Q50 -12 95 38" fill="none" style="stroke:var(--al-${al.code}, ${al.color})" stroke-width="2.8" stroke-dasharray="5 5" opacity=".85" vector-effect="non-scaling-stroke"/>`}
+              <circle cx="5" cy="38" r="2.6" style="fill:var(--al-${al.code}, ${al.color})"/><circle cx="95" cy="38" r="2.6" style="fill:var(--al2-${al.code}, ${al.color2 || al.color})"/>
+            </svg>
+          </div>
+          <div class="dr-ap arr"><b>${esc(f.arr)}</b><span>${esc(aa ? aa.city : "未知机场")}</span><small>${esc(aa ? aa.name : "")}</small></div>
         </div>
-        <button class="btn-icon" id="drawer-close" aria-label="关闭">✕</button>
-      </div>
-      <div class="drawer-date">${fmtDateCN(f.date)} · ${weekdayCN(f.date)}</div>
-      <div class="drawer-route">
-        <div class="dr-ap"><b>${esc(f.dep)}</b><span>${esc(da ? da.city : "未知机场")}</span><small>${esc(da ? da.name : "")}</small></div>
-        <div class="dr-arc">
-          <svg viewBox="0 0 100 44" preserveAspectRatio="none" aria-hidden="true">
-            ${al.color2 ? `<path d="M5 38 Q50 -12 95 38" transform="translate(0 -1.2)" fill="none" style="stroke:var(--al-${al.code}, ${al.color})" stroke-width="1.4" stroke-dasharray="5 5" opacity=".85" vector-effect="non-scaling-stroke"/>
-            <path d="M5 38 Q50 -12 95 38" transform="translate(0 1.2)" fill="none" style="stroke:var(--al2-${al.code}, ${al.color2})" stroke-width="1.4" stroke-dasharray="5 5" opacity=".85" vector-effect="non-scaling-stroke"/>` : `<path d="M5 38 Q50 -12 95 38" fill="none" style="stroke:var(--al-${al.code}, ${al.color})" stroke-width="2.8" stroke-dasharray="5 5" opacity=".85" vector-effect="non-scaling-stroke"/>`}
-            <circle cx="5" cy="38" r="2.6" style="fill:var(--al-${al.code}, ${al.color})"/><circle cx="95" cy="38" r="2.6" style="fill:var(--al2-${al.code}, ${al.color2 || al.color})"/>
-          </svg>
+        <div class="drawer-times">
+          <div>${esc(f.depTime || "—")}<small>计划起飞 · 当地 ${da ? fmtUTCOffset(da.tz, f.date) : ""}</small>
+            ${f.depTimeAct ? `<span class="act-line ${delayClass(f.depDelayMin)}">实际 ${esc(f.depTimeAct)} · ${fmtDelay(f.depDelayMin)}</span>` : ""}</div>
+          <div class="arr">${esc(f.arrTime || "—")}${dayOff > 0 ? `<sup style="color:var(--amber)"> +${dayOff}天</sup>` : ""}<small>计划到达 · 当地 ${aa ? fmtUTCOffset(aa.tz, f.date) : ""}</small>
+            ${f.arrTimeAct ? `<span class="act-line ${delayClass(f.arrDelayMin)}">实际 ${esc(f.arrTimeAct)} · ${fmtDelay(f.arrDelayMin)}</span>` : ""}</div>
         </div>
-        <div class="dr-ap arr"><b>${esc(f.arr)}</b><span>${esc(aa ? aa.city : "未知机场")}</span><small>${esc(aa ? aa.name : "")}</small></div>
-      </div>
-      <div class="drawer-times">
-        <div>${esc(f.depTime || "—")}<small>计划起飞 · 当地 ${da ? fmtUTCOffset(da.tz, f.date) : ""}</small>
-          ${f.depTimeAct ? `<span class="act-line ${delayClass(f.depDelayMin)}">实际 ${esc(f.depTimeAct)} · ${fmtDelay(f.depDelayMin)}</span>` : ""}</div>
-        <div class="arr">${esc(f.arrTime || "—")}${dayOff > 0 ? `<sup style="color:var(--amber)"> +${dayOff}天</sup>` : ""}<small>计划到达 · 当地 ${aa ? fmtUTCOffset(aa.tz, f.date) : ""}</small>
-          ${f.arrTimeAct ? `<span class="act-line ${delayClass(f.arrDelayMin)}">实际 ${esc(f.arrTimeAct)} · ${fmtDelay(f.arrDelayMin)}</span>` : ""}</div>
       </div>
       <div class="drawer-chips">
-        <div class="d-chip amber"><b>${fmtDuration(f.durationMin)}</b>计划时长</div>
-        ${f.actualDurationMin != null ? `<div class="d-chip magenta"><b>${fmtDuration(f.actualDurationMin)}</b>实际时长</div>` : ""}
-        <div class="d-chip green"><b>${fmtKm(f.distanceKm)} km</b>大圆距离</div>
-        <div class="d-chip"><b>${esc(f.cabin || "经济舱")}</b>${f.seat ? "座位 " + esc(f.seat) : "舱位"}</div>
+        <div class="d-chip amber lg lg--thin" data-lg-lens><b>${fmtDuration(f.durationMin)}</b>计划时长</div>
+        ${f.actualDurationMin != null ? `<div class="d-chip magenta lg lg--thin" data-lg-lens><b>${fmtDuration(f.actualDurationMin)}</b>实际时长</div>` : ""}
+        <div class="d-chip green lg lg--thin" data-lg-lens><b>${fmtKm(f.distanceKm)} km</b>大圆距离</div>
+        <div class="d-chip lg lg--thin" data-lg-lens><b>${esc(f.cabin || "经济舱")}</b>${f.seat ? "座位 " + esc(f.seat) : "舱位"}</div>
       </div>
-      <div class="drawer-fields">
+      <div class="drawer-fields drawer-card lg lg--thin" data-lg-lens>
         <div class="df"><span>机型</span><b>${esc(f.aircraft || "—")}</b></div>
         <div class="df"><span>机号</span><b>${esc(f.reg || "—")}</b></div>
         <div class="df"><span>出发国家/地区</span><b>${esc(da ? da.country : "—")}</b></div>
         <div class="df"><span>到达国家/地区</span><b>${esc(aa ? aa.country : "—")}</b></div>
       </div>
-      ${f.note ? `<div class="drawer-note">${esc(f.note)}</div>` : ""}
+      ${f.note ? `<div class="drawer-note drawer-card lg lg--thin" data-lg-lens>${esc(f.note)}</div>` : ""}
       <div class="drawer-actions">
-        <button class="btn-accent" id="drawer-map">在地图上查看</button>
-        <button class="btn-ghost" id="drawer-edit">编辑</button>
-        <button class="btn-danger" id="drawer-del">删除</button>
+        <button class="btn-accent lg lg--thin" data-lg-lens id="drawer-map">在地图上查看</button>
+        <button class="btn-ghost lg lg--thin" data-lg-lens id="drawer-edit">编辑</button>
+        <button class="btn-danger lg lg--thin" data-lg-lens id="drawer-del">删除</button>
       </div>
     </div>`;
   springDrawerOpen();
+  if (drawerList) $("drawer-back").onclick = renderMapDrawer;
+  ($("drawer-back") || $("drawer-close")).focus({ preventScroll: true });
   $("drawer-close").onclick = closeDrawer;
   $("drawer-edit").onclick = () => { closeDrawer(); openFlightModal(f.id); };
   $("drawer-del").onclick = () => deleteFlight(f.id);
@@ -708,7 +931,7 @@ function openDrawer(id) {
     switchView("map");
     const a = aps[f.dep], b = aps[f.arr];
     if (a && b) {
-      setTimeout(() => map.fitBounds(L.latLngBounds(greatCirclePoints(a, b, 40)), { padding: [70, 70] }), 120);
+      setTimeout(() => { if (currentView === "map") focusFlightOnMap(a, b); }, 120);
     } else {
       toast("该航段缺少机场坐标，无法在地图上定位", "error");
     }
@@ -1134,11 +1357,13 @@ function fetchAirportInfo(code, side) {
 }
 function customFromPanel(side, code, base) {
   const name = $(`f-${side}-name`).value.trim() || (base ? base.name : "");
+  const city = $(`f-${side}-city`).value.trim() || (base ? base.city : "");
+  const country = $(`f-${side}-country`).value.trim() || (base ? base.country : "");
   const lat = parseFloat($(`f-${side}-lat`).value);
   const lon = parseFloat($(`f-${side}-lon`).value);
   const tz = parseFloat($(`f-${side}-tz`).value);
   return {
-    code, name, city: name, country: (base && base.country) || "自定义",
+    code, name, city: city, country: country,
     lat: isFinite(lat) ? lat : (base ? base.lat : NaN),
     lon: isFinite(lon) ? lon : (base ? base.lon : NaN),
     tz: isFinite(tz) ? tz : (base ? base.tz : 0),
@@ -1163,7 +1388,7 @@ for (const side of ["dep", "arr"]) {
   });
 }
 for (const side of ["dep", "arr"]) {
-  for (const suffix of ["name", "lat", "lon", "tz"]) {
+  for (const suffix of ["name", "lat", "lon", "tz", "city", "country"]) {
     $(`f-${side}-${suffix}`).addEventListener("input", updatePreview);
   }
 }
@@ -1175,11 +1400,13 @@ function readAirportFromForm(side) {
   if (custom && !$(`custom-${side}`).hidden) return customFromPanel(side, code, custom);
   if (aps[code]) return aps[code];
   const name = $(`f-${side}-name`).value.trim();
+  const city = $(`f-${side}-city`).value.trim();
   const lat = parseFloat($(`f-${side}-lat`).value);
   const lon = parseFloat($(`f-${side}-lon`).value);
   const tz = parseFloat($(`f-${side}-tz`).value);
+  const country = $(`f-${side}-country`).value.trim();
   if (code.length >= 2 && name && isFinite(lat) && isFinite(lon)) {
-    return { code, name, city: name, country: "自定义", lat, lon, tz: isFinite(tz) ? tz : 0, custom: true };
+    return { code, name, city: city, country: country, lat, lon, tz: isFinite(tz) ? tz : 0, custom: true };
   }
   return null;
 }
@@ -1324,9 +1551,9 @@ $("flight-form").addEventListener("submit", e => {
   closeModal("flight-modal");
   renderAll();
   toast(`${editingId ? "已更新" : "已记录"} ${saved.num} · ${saved.dep}→${saved.arr} · ${fmtDuration(saved.durationMin)}`, "success");
-  if (currentView === "map" && map) {
+  if (currentView === "map") {
     const aps = getAirports();
-    map.fitBounds(L.latLngBounds(greatCirclePoints(aps[saved.dep], aps[saved.arr], 40)), { padding: [70, 70] });
+    focusFlightOnMap(aps[saved.dep], aps[saved.arr]);
   }
   editingId = null;
 });
@@ -1532,7 +1759,8 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape") {
     if ($("flight-modal").classList.contains("show")) closeModal("flight-modal");
     else if ($("settings-modal").classList.contains("show")) closeModal("settings-modal");
-    else if ($("drawer").classList.contains("show")) closeDrawer();
+    else if (drawerList && drawerFlightId) renderMapDrawer();
+    else if (drawerEl.classList.contains("show")) closeDrawer();
   }
 });
 
@@ -1544,6 +1772,16 @@ function renderAll() {
   renderLog();
   renderStatsView();
   renderAirlineList();
+  // A sync may replace or delete records while the drawer is open.
+  if (drawerList) {
+    const current = state.flights.find(f => f.id === drawerFlightId);
+    if (current && matchesMapDrawer(current, drawerList)) openDrawer(current.id);
+    else {
+      const list = drawerContent.querySelector(".route-list");
+      if (list) drawerList.scrollTop = list.scrollTop;
+      renderMapDrawer();
+    }
+  }
   $("set-count").textContent = state.flights.length;
 }
 
@@ -1592,6 +1830,7 @@ function initGestures() {
   addEventListener("resize", () => {
     drawerW = 0;
     if (!drawerEl.classList.contains("show")) Motion.set(drawerEl, "x", drawerClosed(), writeDrawer);
+    else writeDrawer(Motion.value(drawerEl, "x"));
     moveNavInd(true);
     moveBaseInd(true);
   });

@@ -14,23 +14,32 @@
 
 ## 功能
 
-- **航线地图**：大圆航线 + 屏幕空间弧度；相同起降的重叠航线合并为一条线、按各航司航班数比例交替配色；每航司至多两个主题色，双色呈现为紧挨的平行双线；暗色航图 / 卫星影像 / 街道地图三种底图；低缩放时航线在每个世界副本中重复绘制；触控板跟手 / 滚动两种平移方向可切换；悬停弹出 tiled 航班卡片（含机型简称与延误pill）。
+- **航线地图**：大圆航线 + 屏幕空间弧度；相同起降的重叠航线合并为一条线、按各航司航班数比例交替配色；每航司至多两个主题色，双色呈现为紧挨的平行双线；默认使用航迹地球 · 离线，也可切换至暗色航图 / 卫星影像 / 街道地图；在线平面地图在低缩放时航线在每个世界副本中重复绘制；触控板跟手 / 滚动两种平移方向可切换；悬停弹出 tiled 航班卡片（含机型简称与延误pill）。
 - **飞行日志**：航班号 / 机场 / 城市 / 机型 / 机号搜索，航司 / 年份筛选，日期 / 时长 / 距离排序；计划与实际起降时刻分离记录，自动计算跨天与延误；座位、舱位、备注。
 - **数据总结**：总里程 / 时长 / 航班数、航司与机型排行、机型档案树（波音 / 空客 → 系列 → 型号）、机场吞吐、年度趋势、准点率与延误分布。
 - **航班查询**：默认飞常准 VariFlight MCP（覆盖一年前历史航班），额度耗尽自动回退 AeroDataBox（近一年）；返回计划 / 实际时刻、机型、机号、航站楼；未收录机场自动调用飞常准预填名称与经纬度；航司 logo 自动抓取缓存。
 - **自定义收录**：未收录航司 / 机场可在表单内直接收录与事后编辑；航司主题色取色器实时生效。
 - **跨设备同步**：以 GitHub **私有仓库**为后端，航班按 id + 更新时间合并、删除跨设备生效、字典字段整表合并、冲突自动重试；查询 Key 与 GitHub PAT **仅存本机**，绝不进入仓库。
-- **多端同源代码**：macOS 为 Electron 壳，iOS 为原生 Swift + WKWebView 壳，PC 亦可直接浏览器 + 本地服务运行；网页层只有一份。
-- **数据可靠落盘**：所有记录原子写入本机磁盘文件并自动轮换备份（保留 40 份），浏览器 / WebView 缓存仅作离线镜像。
+- **跨端兼容**。iOS 使用 SwiftUI 和 UIKit，macOS 使用 Electron，浏览器可配合本地服务运行。各端共用航班 JSON 格式和同步协议。
+- **本机备份**。航班记录原子写入本机磁盘，自动轮换保留最近 40 份备份。iOS 支持在设置里恢复历史版本、导入和导出 JSON、导出 Excel 行程。
 
-## 下载与安装（v1.1.0）
+## iOS 原生版
+
+底栏切换地图、日志和总结。地图默认显示离线地球，支持拖动旋转、捏合缩放、双击放大。轻点机场或航线查看关联航班，长按展开后的航司标签可单独显示该航司。底图菜单还提供 MapKit 的暗色航图、卫星影像和街道地图。
+
+日志按登机牌样式展示航程。详情页列出当地计划和实际时刻、跨日与延误，可直接定位到地图。总结页支持按年筛选和查看排名对应的航班。界面适配浅色、深色和系统“减弱动态效果”，iOS 26 起使用系统玻璃效果。
+
+原生版沿用旧版沙盒中的 `Application Support/FlightLog/`。升级前建议导出 JSON，尤其是更换签名或应用标识时。新安装可通过“设置 → 导入、导出与备份”恢复。网页缓存中的外观偏好不会迁移，首次运行默认跟随系统。
+
+## 下载与安装（v2.0.0）
 
 见 [Releases](../../releases/latest)。
 
 | 平台 | 附件 | 说明 |
 | --- | --- | --- |
-| macOS 10.15+ Apple Silicon | `FlightLog-1.1.0-mac-arm64.dmg` / `.zip` | dmg 拖入 Applications；zip 解压即用 |
-| iOS 16+ | `FlightLog-1.1.0-ios.ipa` | **未签名**，需自签后安装（见下） |
+| macOS 11+ Apple Silicon | `FlightLog-2.0.0-mac-arm64.dmg` / `.zip` | dmg 拖入 Applications；zip 解压即用 |
+| iOS 16+ | `FlightLog-2.0.0-ios.ipa` | **未签名**，需自签后安装（见下） |
+| PC 浏览器 | `FlightLog-2.0.0-pc-browser.zip` | 解压后用 Python 3 运行 `serve.py`，详见包内说明 |
 
 自 v1.1.0 起不再构建 Windows 安装包（v1.0.0 附件中的 exe 为历史遗留）。
 
@@ -41,16 +50,18 @@
 ipa 未签名（个人免费开发者账号的签名包仅对已注册设备有效，故不随 Release 分发）。任选其一：
 
 1. **AltStore / Sideloadly**：电脑安装 AltServer 或 Sideloadly，用你自己的 Apple ID 对 ipa 重签名后安装到 iPhone（免费账号每 7 天需续签）。
-2. **Xcode 源码构建**：克隆本仓库 → 打开 `ios/FlightLog.xcodeproj` → Signing & Capabilities 选择你的 Team → 连接 iPhone 运行。网页资源直接引用仓库根目录，无需拷贝。
+2. **Xcode 源码构建**。使用 Xcode 26 或更高版本打开 `ios/FlightLog.xcodeproj`，在 Signing & Capabilities 选择 Team，连接 iPhone 或 iPad 运行。
 
 ## 浏览器模式（PC）
+
+点击地图上的机场，右侧液态玻璃侧栏会列出该机场的进出港航班。点击航线可查看两地之间的往返航班。两种列表都按时间从新到旧排列，遵循地图航司筛选，独立于日志搜索。地图和日志共用同一套航班详情卡片。点击航班查看详情，按 Esc 返回原列表位置，再按一次关闭侧栏。离线地球和三种在线底图均支持这一操作。
 
 ```bash
 python3 serve.py          # 仅绑定 127.0.0.1:8321
 # 打开 http://127.0.0.1:8321
 ```
 
-serve.py 提供静态页面与磁盘持久化 API（`/api/data`、`/api/settings`、`/api/local`），以及飞常准 / logo 抓取代理。Electron 与 iOS 壳不依赖它。
+serve.py 提供静态页面与磁盘持久化 API（`/api/data`、`/api/settings`、`/api/local`），以及飞常准 / logo 抓取代理。Electron 与 iOS 客户端均可独立运行。
 
 ## 跨设备同步配置
 
@@ -64,18 +75,28 @@ npm install
 npm start                 # 开发运行
 npm run dist:mac          # macOS dmg + zip (arm64)
 
+# 一键打包（mac dmg/zip + iOS 未签名 ipa，产物在 dist/）
+./package.sh              # 按 package.json 当前版本
+./package.sh 1.2.0        # 先 bump 版本号（同步 iOS 工程）再打包
+
 # iOS
-open ios/FlightLog.xcodeproj   # Xcode 15+，选择 Team 后运行
+open ios/FlightLog.xcodeproj   # Xcode 26+，部署目标 iOS 16+
+swift test --package-path ios # 在 Mac 上运行核心逻辑测试
+node ios/Tools/catalog.cjs    # 仅在更新桌面端内置机场和航司后重新生成 Catalog.json
 ```
 
 ## 目录结构
 
 ```
-index.html / styles.css      网页层（唯一一份前端）
+index.html / styles.css      桌面端和浏览器界面
 js/                          airports 数据库 / 数据与存储 / 统计 / GitHub 同步 / 应用逻辑
 vendor/                      Leaflet 1.9.4 与航司 logo
 electron/                    Electron 主进程与 preload（磁盘桥 + 白名单代理）
-ios/                         Swift + WKWebView 壳工程
+ios/FlightLog/               原生应用、导航、状态管理与打包资源
+ios/FlightLog/Views/         SwiftUI 界面、Metal 地球、MapKit 航线与 Swift Charts 图表
+ios/FlightLog/Core/          本机存储、统计、航线几何、查询、同步与 Excel 导出
+ios/Tests/                   Swift Package 单元测试
+ios/Tools/                   开发时生成离线地理数据和内置资料库
 serve.py                     PC 浏览器模式本地服务
 build/                       桌面端图标资源
 docs/                        README 截图（演示数据）
@@ -83,13 +104,14 @@ docs/                        README 截图（演示数据）
 
 ## 隐私
 
-- 航班数据只写本机磁盘（Electron / iOS 为 App 沙盒目录，浏览器模式为 `data/flightlog.json`），不上传任何第三方服务器。
-- 启用同步时仅航班与偏好进入你自己的 GitHub 私有仓库；API Key 与 PAT 永不进入仓库或导出文件。
+- 航班记录默认保存在本机。离线地球在 iOS、macOS 与浏览器共用本地海陆纹理，不请求在线地图瓦片。切换在线地图、在线查询航班或机场、获取航司图标时，应用会向相应服务商请求地图数据或发送查询所需的日期、航班号或代码。
+- 启用同步后，航班、自定义资料和共享偏好进入你指定的 GitHub 私有仓库。查询密钥和 GitHub 令牌不随航班导出或同步。iOS 将新保存的凭据写入本机钥匙串，旧版文件中的凭据会在重新保存对应设置时迁移。
 - 无遥测、无账号体系。
 
 ## 致谢与第三方
 
-- [Leaflet](https://leafletjs.com/)（BSD-2-Clause）；底图 © OpenStreetMap contributors / CARTO。
+- 桌面和网页的在线平面底图使用 [Leaflet](https://leafletjs.com/)（BSD-2-Clause），在线底图由 Esri 提供，数据署名见地图右下角。
+- 各端离线地球的海陆轮廓来自 [Natural Earth 公共领域数据](https://www.naturalearthdata.com/about/terms-of-use/)。生成方式见 `ios/Tools/LandMask.swift`，输入为 [1:50m Land](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_land.geojson)。
 - 航班数据：飞常准 VariFlight MCP、AeroDataBox（RapidAPI），按各自条款计费使用。
 - `vendor/airlines/` 内航司 logo 抓取自 Kiwi CDN，商标与版权归各航空公司所有，仅用于个人日志展示。
 

@@ -7,3 +7,6 @@ vibe_images/
 .qoder/
 xcuserdata/
 *.xcuserstate
+
+ios/.build/
+ios/.swiftpm/

@@ -1,0 +1,1564 @@
+{
+  "airports": {
+    "PEK": {
+      "code": "PEK",
+      "name": "北京首都国际机场",
+      "city": "北京首都",
+      "country": "中国",
+      "lat": 40.0801,
+      "lon": 116.5846,
+      "tz": "Asia/Shanghai"
+    },
+    "PKX": {
+      "code": "PKX",
+      "name": "北京大兴国际机场",
+      "city": "北京大兴",
+      "country": "中国",
+      "lat": 39.5098,
+      "lon": 116.4105,
+      "tz": "Asia/Shanghai"
+    },
+    "SHA": {
+      "code": "SHA",
+      "name": "上海虹桥国际机场",
+      "city": "上海虹桥",
+      "country": "中国",
+      "lat": 31.1979,
+      "lon": 121.3363,
+      "tz": "Asia/Shanghai"
+    },
+    "PVG": {
+      "code": "PVG",
+      "name": "上海浦东国际机场",
+      "city": "上海浦东",
+      "country": "中国",
+      "lat": 31.1443,
+      "lon": 121.8083,
+      "tz": "Asia/Shanghai"
+    },
+    "CAN": {
+      "code": "CAN",
+      "name": "广州白云国际机场",
+      "city": "广州",
+      "country": "中国",
+      "lat": 23.3924,
+      "lon": 113.2988,
+      "tz": "Asia/Shanghai"
+    },
+    "SZX": {
+      "code": "SZX",
+      "name": "深圳宝安国际机场",
+      "city": "深圳",
+      "country": "中国",
+      "lat": 22.6393,
+      "lon": 113.8107,
+      "tz": "Asia/Shanghai"
+    },
+    "CTU": {
+      "code": "CTU",
+      "name": "成都双流国际机场",
+      "city": "成都双流",
+      "country": "中国",
+      "lat": 30.5785,
+      "lon": 103.9471,
+      "tz": "Asia/Shanghai"
+    },
+    "TFU": {
+      "code": "TFU",
+      "name": "成都天府国际机场",
+      "city": "成都天府",
+      "country": "中国",
+      "lat": 30.3125,
+      "lon": 104.4417,
+      "tz": "Asia/Shanghai"
+    },
+    "CKG": {
+      "code": "CKG",
+      "name": "重庆江北国际机场",
+      "city": "重庆",
+      "country": "中国",
+      "lat": 29.7192,
+      "lon": 106.6417,
+      "tz": "Asia/Shanghai"
+    },
+    "KMG": {
+      "code": "KMG",
+      "name": "昆明长水国际机场",
+      "city": "昆明",
+      "country": "中国",
+      "lat": 25.1019,
+      "lon": 102.9292,
+      "tz": "Asia/Shanghai"
+    },
+    "XIY": {
+      "code": "XIY",
+      "name": "西安咸阳国际机场",
+      "city": "西安",
+      "country": "中国",
+      "lat": 34.4471,
+      "lon": 108.7516,
+      "tz": "Asia/Shanghai"
+    },
+    "HGH": {
+      "code": "HGH",
+      "name": "杭州萧山国际机场",
+      "city": "杭州",
+      "country": "中国",
+      "lat": 30.2295,
+      "lon": 120.4344,
+      "tz": "Asia/Shanghai"
+    },
+    "NKG": {
+      "code": "NKG",
+      "name": "南京禄口国际机场",
+      "city": "南京",
+      "country": "中国",
+      "lat": 31.742,
+      "lon": 118.862,
+      "tz": "Asia/Shanghai"
+    },
+    "WUH": {
+      "code": "WUH",
+      "name": "武汉天河国际机场",
+      "city": "武汉",
+      "country": "中国",
+      "lat": 30.7838,
+      "lon": 114.2081,
+      "tz": "Asia/Shanghai"
+    },
+    "CSX": {
+      "code": "CSX",
+      "name": "长沙黄花国际机场",
+      "city": "长沙",
+      "country": "中国",
+      "lat": 28.1892,
+      "lon": 113.2196,
+      "tz": "Asia/Shanghai"
+    },
+    "XMN": {
+      "code": "XMN",
+      "name": "厦门高崎国际机场",
+      "city": "厦门",
+      "country": "中国",
+      "lat": 24.544,
+      "lon": 118.1277,
+      "tz": "Asia/Shanghai"
+    },
+    "TAO": {
+      "code": "TAO",
+      "name": "青岛胶东国际机场",
+      "city": "青岛",
+      "country": "中国",
+      "lat": 36.3619,
+      "lon": 120.0882,
+      "tz": "Asia/Shanghai"
+    },
+    "DLC": {
+      "code": "DLC",
+      "name": "大连周水子国际机场",
+      "city": "大连",
+      "country": "中国",
+      "lat": 38.9657,
+      "lon": 121.5386,
+      "tz": "Asia/Shanghai"
+    },
+    "SHE": {
+      "code": "SHE",
+      "name": "沈阳桃仙国际机场",
+      "city": "沈阳",
+      "country": "中国",
+      "lat": 41.6398,
+      "lon": 123.4836,
+      "tz": "Asia/Shanghai"
+    },
+    "HRB": {
+      "code": "HRB",
+      "name": "哈尔滨太平国际机场",
+      "city": "哈尔滨",
+      "country": "中国",
+      "lat": 45.6234,
+      "lon": 126.2503,
+      "tz": "Asia/Shanghai"
+    },
+    "URC": {
+      "code": "URC",
+      "name": "乌鲁木齐地窝堡国际机场",
+      "city": "乌鲁木齐",
+      "country": "中国",
+      "lat": 43.9071,
+      "lon": 87.4742,
+      "tz": "Asia/Shanghai"
+    },
+    "LHW": {
+      "code": "LHW",
+      "name": "兰州中川国际机场",
+      "city": "兰州",
+      "country": "中国",
+      "lat": 36.5152,
+      "lon": 103.6207,
+      "tz": "Asia/Shanghai"
+    },
+    "TNA": {
+      "code": "TNA",
+      "name": "济南遥墙国际机场",
+      "city": "济南",
+      "country": "中国",
+      "lat": 36.8572,
+      "lon": 117.216,
+      "tz": "Asia/Shanghai"
+    },
+    "TSN": {
+      "code": "TSN",
+      "name": "天津滨海国际机场",
+      "city": "天津",
+      "country": "中国",
+      "lat": 39.1244,
+      "lon": 117.3462,
+      "tz": "Asia/Shanghai"
+    },
+    "SYX": {
+      "code": "SYX",
+      "name": "三亚凤凰国际机场",
+      "city": "三亚",
+      "country": "中国",
+      "lat": 18.3029,
+      "lon": 109.4123,
+      "tz": "Asia/Shanghai"
+    },
+    "HAK": {
+      "code": "HAK",
+      "name": "海口美兰国际机场",
+      "city": "海口",
+      "country": "中国",
+      "lat": 19.9349,
+      "lon": 110.459,
+      "tz": "Asia/Shanghai"
+    },
+    "KWE": {
+      "code": "KWE",
+      "name": "贵阳龙洞堡国际机场",
+      "city": "贵阳",
+      "country": "中国",
+      "lat": 26.5385,
+      "lon": 106.8007,
+      "tz": "Asia/Shanghai"
+    },
+    "NNG": {
+      "code": "NNG",
+      "name": "南宁吴圩国际机场",
+      "city": "南宁",
+      "country": "中国",
+      "lat": 22.6083,
+      "lon": 108.1722,
+      "tz": "Asia/Shanghai"
+    },
+    "FOC": {
+      "code": "FOC",
+      "name": "福州长乐国际机场",
+      "city": "福州",
+      "country": "中国",
+      "lat": 25.9351,
+      "lon": 119.6633,
+      "tz": "Asia/Shanghai"
+    },
+    "HFE": {
+      "code": "HFE",
+      "name": "合肥新桥国际机场",
+      "city": "合肥",
+      "country": "中国",
+      "lat": 31.9878,
+      "lon": 116.9764,
+      "tz": "Asia/Shanghai"
+    },
+    "CGO": {
+      "code": "CGO",
+      "name": "郑州新郑国际机场",
+      "city": "郑州",
+      "country": "中国",
+      "lat": 34.5197,
+      "lon": 113.8408,
+      "tz": "Asia/Shanghai"
+    },
+    "HKG": {
+      "code": "HKG",
+      "name": "香港国际机场",
+      "city": "香港",
+      "country": "中国",
+      "lat": 22.308,
+      "lon": 113.9185,
+      "tz": "Asia/Hong_Kong"
+    },
+    "MFM": {
+      "code": "MFM",
+      "name": "澳门国际机场",
+      "city": "澳门",
+      "country": "中国",
+      "lat": 22.1496,
+      "lon": 113.5916,
+      "tz": "Asia/Macau"
+    },
+    "TPE": {
+      "code": "TPE",
+      "name": "台北桃园国际机场",
+      "city": "台北",
+      "country": "中国",
+      "lat": 25.0797,
+      "lon": 121.2342,
+      "tz": "Asia/Taipei"
+    },
+    "TSA": {
+      "code": "TSA",
+      "name": "台北松山机场",
+      "city": "台北",
+      "country": "中国",
+      "lat": 25.0694,
+      "lon": 121.5525,
+      "tz": "Asia/Taipei"
+    },
+    "KHH": {
+      "code": "KHH",
+      "name": "高雄国际机场",
+      "city": "高雄",
+      "country": "中国",
+      "lat": 22.5771,
+      "lon": 120.35,
+      "tz": "Asia/Taipei"
+    },
+    "NRT": {
+      "code": "NRT",
+      "name": "东京成田国际机场",
+      "city": "东京",
+      "country": "日本",
+      "lat": 35.772,
+      "lon": 140.3929,
+      "tz": "Asia/Tokyo"
+    },
+    "HND": {
+      "code": "HND",
+      "name": "东京羽田机场",
+      "city": "东京",
+      "country": "日本",
+      "lat": 35.5494,
+      "lon": 139.7798,
+      "tz": "Asia/Tokyo"
+    },
+    "KIX": {
+      "code": "KIX",
+      "name": "大阪关西国际机场",
+      "city": "大阪",
+      "country": "日本",
+      "lat": 34.4347,
+      "lon": 135.2441,
+      "tz": "Asia/Tokyo"
+    },
+    "NGO": {
+      "code": "NGO",
+      "name": "名古屋中部国际机场",
+      "city": "名古屋",
+      "country": "日本",
+      "lat": 34.8584,
+      "lon": 136.8054,
+      "tz": "Asia/Tokyo"
+    },
+    "CTS": {
+      "code": "CTS",
+      "name": "札幌新千岁机场",
+      "city": "札幌",
+      "country": "日本",
+      "lat": 42.7752,
+      "lon": 141.6923,
+      "tz": "Asia/Tokyo"
+    },
+    "FUK": {
+      "code": "FUK",
+      "name": "福冈机场",
+      "city": "福冈",
+      "country": "日本",
+      "lat": 33.5859,
+      "lon": 130.4507,
+      "tz": "Asia/Tokyo"
+    },
+    "OKA": {
+      "code": "OKA",
+      "name": "冲绳那霸机场",
+      "city": "冲绳",
+      "country": "日本",
+      "lat": 26.1958,
+      "lon": 127.6465,
+      "tz": "Asia/Tokyo"
+    },
+    "ICN": {
+      "code": "ICN",
+      "name": "首尔仁川国际机场",
+      "city": "首尔",
+      "country": "韩国",
+      "lat": 37.4602,
+      "lon": 126.4407,
+      "tz": "Asia/Seoul"
+    },
+    "GMP": {
+      "code": "GMP",
+      "name": "首尔金浦国际机场",
+      "city": "首尔",
+      "country": "韩国",
+      "lat": 37.5583,
+      "lon": 126.7906,
+      "tz": "Asia/Seoul"
+    },
+    "PUS": {
+      "code": "PUS",
+      "name": "釜山金海国际机场",
+      "city": "釜山",
+      "country": "韩国",
+      "lat": 35.1795,
+      "lon": 128.9382,
+      "tz": "Asia/Seoul"
+    },
+    "SIN": {
+      "code": "SIN",
+      "name": "新加坡樟宜机场",
+      "city": "新加坡",
+      "country": "新加坡",
+      "lat": 1.3644,
+      "lon": 103.9915,
+      "tz": "Asia/Singapore"
+    },
+    "BKK": {
+      "code": "BKK",
+      "name": "曼谷素万那普机场",
+      "city": "曼谷",
+      "country": "泰国",
+      "lat": 13.69,
+      "lon": 100.7501,
+      "tz": "Asia/Bangkok"
+    },
+    "DMK": {
+      "code": "DMK",
+      "name": "曼谷廊曼国际机场",
+      "city": "曼谷",
+      "country": "泰国",
+      "lat": 13.9126,
+      "lon": 100.6068,
+      "tz": "Asia/Bangkok"
+    },
+    "HKT": {
+      "code": "HKT",
+      "name": "普吉国际机场",
+      "city": "普吉",
+      "country": "泰国",
+      "lat": 8.1132,
+      "lon": 98.3169,
+      "tz": "Asia/Bangkok"
+    },
+    "KUL": {
+      "code": "KUL",
+      "name": "吉隆坡国际机场",
+      "city": "吉隆坡",
+      "country": "马来西亚",
+      "lat": 2.7456,
+      "lon": 101.7099,
+      "tz": "Asia/Kuala_Lumpur"
+    },
+    "SGN": {
+      "code": "SGN",
+      "name": "胡志明市新山一国际机场",
+      "city": "胡志明市",
+      "country": "越南",
+      "lat": 10.8188,
+      "lon": 106.652,
+      "tz": "Asia/Ho_Chi_Minh"
+    },
+    "HAN": {
+      "code": "HAN",
+      "name": "河内内排国际机场",
+      "city": "河内",
+      "country": "越南",
+      "lat": 21.2212,
+      "lon": 105.8072,
+      "tz": "Asia/Bangkok"
+    },
+    "REP": {
+      "code": "REP",
+      "name": "暹粒吴哥国际机场",
+      "city": "暹粒",
+      "country": "柬埔寨",
+      "lat": 13.4107,
+      "lon": 103.8128,
+      "tz": "Asia/Phnom_Penh"
+    },
+    "PNH": {
+      "code": "PNH",
+      "name": "金边国际机场",
+      "city": "金边",
+      "country": "柬埔寨",
+      "lat": 11.5466,
+      "lon": 104.8441,
+      "tz": "Asia/Phnom_Penh"
+    },
+    "RGN": {
+      "code": "RGN",
+      "name": "仰光国际机场",
+      "city": "仰光",
+      "country": "缅甸",
+      "lat": 16.9073,
+      "lon": 96.1332,
+      "tz": "Asia/Yangon"
+    },
+    "MNL": {
+      "code": "MNL",
+      "name": "马尼拉尼诺伊·阿基诺国际机场",
+      "city": "马尼拉",
+      "country": "菲律宾",
+      "lat": 14.5086,
+      "lon": 121.0197,
+      "tz": "Asia/Manila"
+    },
+    "CEB": {
+      "code": "CEB",
+      "name": "宿务麦克坦国际机场",
+      "city": "宿务",
+      "country": "菲律宾",
+      "lat": 10.3075,
+      "lon": 123.9794,
+      "tz": "Asia/Manila"
+    },
+    "CGK": {
+      "code": "CGK",
+      "name": "雅加达苏加诺-哈达国际机场",
+      "city": "雅加达",
+      "country": "印度尼西亚",
+      "lat": -6.1256,
+      "lon": 106.6559,
+      "tz": "Asia/Jakarta"
+    },
+    "DPS": {
+      "code": "DPS",
+      "name": "巴厘岛伍拉·赖国际机场",
+      "city": "巴厘岛",
+      "country": "印度尼西亚",
+      "lat": -8.7482,
+      "lon": 115.1672,
+      "tz": "Asia/Makassar"
+    },
+    "DEL": {
+      "code": "DEL",
+      "name": "新德里英迪拉·甘地国际机场",
+      "city": "新德里",
+      "country": "印度",
+      "lat": 28.5562,
+      "lon": 77.1,
+      "tz": "Asia/Kolkata"
+    },
+    "BOM": {
+      "code": "BOM",
+      "name": "孟买贾特拉帕蒂·希瓦吉国际机场",
+      "city": "孟买",
+      "country": "印度",
+      "lat": 19.0896,
+      "lon": 72.8656,
+      "tz": "Asia/Kolkata"
+    },
+    "DXB": {
+      "code": "DXB",
+      "name": "迪拜国际机场",
+      "city": "迪拜",
+      "country": "阿联酋",
+      "lat": 25.2532,
+      "lon": 55.3657,
+      "tz": "Asia/Dubai"
+    },
+    "AUH": {
+      "code": "AUH",
+      "name": "阿布扎比国际机场",
+      "city": "阿布扎比",
+      "country": "阿联酋",
+      "lat": 24.433,
+      "lon": 54.6511,
+      "tz": "Asia/Dubai"
+    },
+    "DOH": {
+      "code": "DOH",
+      "name": "多哈哈马德国际机场",
+      "city": "多哈",
+      "country": "卡塔尔",
+      "lat": 25.2731,
+      "lon": 51.6081,
+      "tz": "Asia/Qatar"
+    },
+    "IST": {
+      "code": "IST",
+      "name": "伊斯坦布尔机场",
+      "city": "伊斯坦布尔",
+      "country": "土耳其",
+      "lat": 41.2753,
+      "lon": 28.7519,
+      "tz": "Europe/Istanbul"
+    },
+    "SAW": {
+      "code": "SAW",
+      "name": "伊斯坦布尔萨比哈·格克琴机场",
+      "city": "伊斯坦布尔",
+      "country": "土耳其",
+      "lat": 40.8986,
+      "lon": 29.3092,
+      "tz": "Europe/Istanbul"
+    },
+    "TLV": {
+      "code": "TLV",
+      "name": "特拉维夫本·古里安机场",
+      "city": "特拉维夫",
+      "country": "以色列",
+      "lat": 32.0114,
+      "lon": 34.8867,
+      "tz": "Asia/Jerusalem"
+    },
+    "RUH": {
+      "code": "RUH",
+      "name": "利雅得哈立德国王国际机场",
+      "city": "利雅得",
+      "country": "沙特阿拉伯",
+      "lat": 24.9576,
+      "lon": 46.6988,
+      "tz": "Asia/Riyadh"
+    },
+    "ALA": {
+      "code": "ALA",
+      "name": "阿拉木图国际机场",
+      "city": "阿拉木图",
+      "country": "哈萨克斯坦",
+      "lat": 43.3521,
+      "lon": 77.0405,
+      "tz": "Asia/Almaty"
+    },
+    "TAS": {
+      "code": "TAS",
+      "name": "塔什干国际机场",
+      "city": "塔什干",
+      "country": "乌兹别克斯坦",
+      "lat": 41.2579,
+      "lon": 69.2812,
+      "tz": "Asia/Tashkent"
+    },
+    "ULN": {
+      "code": "ULN",
+      "name": "乌兰巴托成吉思汗国际机场",
+      "city": "乌兰巴托",
+      "country": "蒙古",
+      "lat": 47.8431,
+      "lon": 106.7666,
+      "tz": "Asia/Ulaanbaatar"
+    },
+    "LHR": {
+      "code": "LHR",
+      "name": "伦敦希思罗机场",
+      "city": "伦敦",
+      "country": "英国",
+      "lat": 51.47,
+      "lon": -0.4543,
+      "tz": "Europe/London"
+    },
+    "LGW": {
+      "code": "LGW",
+      "name": "伦敦盖特威克机场",
+      "city": "伦敦",
+      "country": "英国",
+      "lat": 51.1537,
+      "lon": -0.1821,
+      "tz": "Europe/London"
+    },
+    "STN": {
+      "code": "STN",
+      "name": "伦敦斯坦斯特德机场",
+      "city": "伦敦",
+      "country": "英国",
+      "lat": 51.885,
+      "lon": 0.235,
+      "tz": "Europe/London"
+    },
+    "MAN": {
+      "code": "MAN",
+      "name": "曼彻斯特机场",
+      "city": "曼彻斯特",
+      "country": "英国",
+      "lat": 53.3537,
+      "lon": -2.275,
+      "tz": "Europe/London"
+    },
+    "EDI": {
+      "code": "EDI",
+      "name": "爱丁堡机场",
+      "city": "爱丁堡",
+      "country": "英国",
+      "lat": 55.95,
+      "lon": -3.3725,
+      "tz": "Europe/London"
+    },
+    "CDG": {
+      "code": "CDG",
+      "name": "巴黎戴高乐机场",
+      "city": "巴黎",
+      "country": "法国",
+      "lat": 49.0097,
+      "lon": 2.5479,
+      "tz": "Europe/Paris"
+    },
+    "ORY": {
+      "code": "ORY",
+      "name": "巴黎奥利机场",
+      "city": "巴黎",
+      "country": "法国",
+      "lat": 48.7262,
+      "lon": 2.3652,
+      "tz": "Europe/Paris"
+    },
+    "AMS": {
+      "code": "AMS",
+      "name": "阿姆斯特丹史基浦机场",
+      "city": "阿姆斯特丹",
+      "country": "荷兰",
+      "lat": 52.3105,
+      "lon": 4.7683,
+      "tz": "Europe/Amsterdam"
+    },
+    "FRA": {
+      "code": "FRA",
+      "name": "法兰克福机场",
+      "city": "法兰克福",
+      "country": "德国",
+      "lat": 50.0379,
+      "lon": 8.5622,
+      "tz": "Europe/Berlin"
+    },
+    "MUC": {
+      "code": "MUC",
+      "name": "慕尼黑机场",
+      "city": "慕尼黑",
+      "country": "德国",
+      "lat": 48.3538,
+      "lon": 11.7861,
+      "tz": "Europe/Berlin"
+    },
+    "BER": {
+      "code": "BER",
+      "name": "柏林勃兰登堡机场",
+      "city": "柏林",
+      "country": "德国",
+      "lat": 52.3667,
+      "lon": 13.5033,
+      "tz": "Europe/Berlin"
+    },
+    "ZRH": {
+      "code": "ZRH",
+      "name": "苏黎世机场",
+      "city": "苏黎世",
+      "country": "瑞士",
+      "lat": 47.4647,
+      "lon": 8.5492,
+      "tz": "Europe/Zurich"
+    },
+    "GVA": {
+      "code": "GVA",
+      "name": "日内瓦机场",
+      "city": "日内瓦",
+      "country": "瑞士",
+      "lat": 46.2381,
+      "lon": 6.1089,
+      "tz": "Europe/Zurich"
+    },
+    "VIE": {
+      "code": "VIE",
+      "name": "维也纳国际机场",
+      "city": "维也纳",
+      "country": "奥地利",
+      "lat": 48.1103,
+      "lon": 16.5697,
+      "tz": "Europe/Vienna"
+    },
+    "MAD": {
+      "code": "MAD",
+      "name": "马德里巴拉哈斯机场",
+      "city": "马德里",
+      "country": "西班牙",
+      "lat": 40.4983,
+      "lon": -3.5676,
+      "tz": "Europe/Madrid"
+    },
+    "BCN": {
+      "code": "BCN",
+      "name": "巴塞罗那埃尔普拉特机场",
+      "city": "巴塞罗那",
+      "country": "西班牙",
+      "lat": 41.2974,
+      "lon": 2.0833,
+      "tz": "Europe/Madrid"
+    },
+    "LIS": {
+      "code": "LIS",
+      "name": "里斯本温贝托·德尔加多机场",
+      "city": "里斯本",
+      "country": "葡萄牙",
+      "lat": 38.7742,
+      "lon": -9.1342,
+      "tz": "Europe/Lisbon"
+    },
+    "FCO": {
+      "code": "FCO",
+      "name": "罗马菲乌米奇诺机场",
+      "city": "罗马",
+      "country": "意大利",
+      "lat": 41.8003,
+      "lon": 12.2389,
+      "tz": "Europe/Rome"
+    },
+    "MXP": {
+      "code": "MXP",
+      "name": "米兰马尔彭萨机场",
+      "city": "米兰",
+      "country": "意大利",
+      "lat": 45.6306,
+      "lon": 8.7281,
+      "tz": "Europe/Rome"
+    },
+    "ATH": {
+      "code": "ATH",
+      "name": "雅典埃莱夫塞里奥斯·韦尼泽洛斯机场",
+      "city": "雅典",
+      "country": "希腊",
+      "lat": 37.9364,
+      "lon": 23.9445,
+      "tz": "Europe/Athens"
+    },
+    "CPH": {
+      "code": "CPH",
+      "name": "哥本哈根凯斯楚普机场",
+      "city": "哥本哈根",
+      "country": "丹麦",
+      "lat": 55.618,
+      "lon": 12.6508,
+      "tz": "Europe/Copenhagen"
+    },
+    "ARN": {
+      "code": "ARN",
+      "name": "斯德哥尔摩阿兰达机场",
+      "city": "斯德哥尔摩",
+      "country": "瑞典",
+      "lat": 59.6519,
+      "lon": 17.9186,
+      "tz": "Europe/Stockholm"
+    },
+    "OSL": {
+      "code": "OSL",
+      "name": "奥斯陆加勒穆恩机场",
+      "city": "奥斯陆",
+      "country": "挪威",
+      "lat": 60.1939,
+      "lon": 11.1004,
+      "tz": "Europe/Oslo"
+    },
+    "HEL": {
+      "code": "HEL",
+      "name": "赫尔辛基万塔机场",
+      "city": "赫尔辛基",
+      "country": "芬兰",
+      "lat": 60.3172,
+      "lon": 24.9633,
+      "tz": "Europe/Helsinki"
+    },
+    "DUB": {
+      "code": "DUB",
+      "name": "都柏林机场",
+      "city": "都柏林",
+      "country": "爱尔兰",
+      "lat": 53.4213,
+      "lon": -6.2701,
+      "tz": "Europe/Dublin"
+    },
+    "BRU": {
+      "code": "BRU",
+      "name": "布鲁塞尔机场",
+      "city": "布鲁塞尔",
+      "country": "比利时",
+      "lat": 50.9014,
+      "lon": 4.4844,
+      "tz": "Europe/Brussels"
+    },
+    "WAW": {
+      "code": "WAW",
+      "name": "华沙肖邦机场",
+      "city": "华沙",
+      "country": "波兰",
+      "lat": 52.1657,
+      "lon": 20.9671,
+      "tz": "Europe/Warsaw"
+    },
+    "PRG": {
+      "code": "PRG",
+      "name": "布拉格瓦茨拉夫·哈维尔机场",
+      "city": "布拉格",
+      "country": "捷克",
+      "lat": 50.1008,
+      "lon": 14.26,
+      "tz": "Europe/Prague"
+    },
+    "BUD": {
+      "code": "BUD",
+      "name": "布达佩斯李斯特·费伦茨机场",
+      "city": "布达佩斯",
+      "country": "匈牙利",
+      "lat": 47.4369,
+      "lon": 19.2556,
+      "tz": "Europe/Budapest"
+    },
+    "SVO": {
+      "code": "SVO",
+      "name": "莫斯科谢列梅捷沃机场",
+      "city": "莫斯科",
+      "country": "俄罗斯",
+      "lat": 55.9726,
+      "lon": 37.4146,
+      "tz": "Europe/Moscow"
+    },
+    "DME": {
+      "code": "DME",
+      "name": "莫斯科多莫杰多沃机场",
+      "city": "莫斯科",
+      "country": "俄罗斯",
+      "lat": 55.4088,
+      "lon": 37.9063,
+      "tz": "Europe/Moscow"
+    },
+    "LED": {
+      "code": "LED",
+      "name": "圣彼得堡普尔科沃机场",
+      "city": "圣彼得堡",
+      "country": "俄罗斯",
+      "lat": 59.8003,
+      "lon": 30.2625,
+      "tz": "Europe/Moscow"
+    },
+    "KEF": {
+      "code": "KEF",
+      "name": "雷克雅未克凯夫拉维克机场",
+      "city": "雷克雅未克",
+      "country": "冰岛",
+      "lat": 63.985,
+      "lon": -22.6056,
+      "tz": "Atlantic/Reykjavik"
+    },
+    "JFK": {
+      "code": "JFK",
+      "name": "纽约约翰·肯尼迪国际机场",
+      "city": "纽约",
+      "country": "美国",
+      "lat": 40.6413,
+      "lon": -73.7781,
+      "tz": "America/New_York"
+    },
+    "EWR": {
+      "code": "EWR",
+      "name": "纽瓦克自由国际机场",
+      "city": "纽瓦克",
+      "country": "美国",
+      "lat": 40.6895,
+      "lon": -74.1745,
+      "tz": "America/New_York"
+    },
+    "LGA": {
+      "code": "LGA",
+      "name": "纽约拉瓜迪亚机场",
+      "city": "纽约",
+      "country": "美国",
+      "lat": 40.7769,
+      "lon": -73.874,
+      "tz": "America/New_York"
+    },
+    "BOS": {
+      "code": "BOS",
+      "name": "波士顿洛根国际机场",
+      "city": "波士顿",
+      "country": "美国",
+      "lat": 42.3656,
+      "lon": -71.0096,
+      "tz": "America/New_York"
+    },
+    "IAD": {
+      "code": "IAD",
+      "name": "华盛顿杜勒斯国际机场",
+      "city": "华盛顿",
+      "country": "美国",
+      "lat": 38.9531,
+      "lon": -77.4565,
+      "tz": "America/New_York"
+    },
+    "DCA": {
+      "code": "DCA",
+      "name": "华盛顿里根国家机场",
+      "city": "华盛顿",
+      "country": "美国",
+      "lat": 38.8512,
+      "lon": -77.0402,
+      "tz": "America/New_York"
+    },
+    "ORD": {
+      "code": "ORD",
+      "name": "芝加哥奥黑尔国际机场",
+      "city": "芝加哥",
+      "country": "美国",
+      "lat": 41.9742,
+      "lon": -87.9073,
+      "tz": "America/Chicago"
+    },
+    "ATL": {
+      "code": "ATL",
+      "name": "亚特兰大哈茨菲尔德-杰克逊机场",
+      "city": "亚特兰大",
+      "country": "美国",
+      "lat": 33.6407,
+      "lon": -84.4277,
+      "tz": "America/New_York"
+    },
+    "MIA": {
+      "code": "MIA",
+      "name": "迈阿密国际机场",
+      "city": "迈阿密",
+      "country": "美国",
+      "lat": 25.7959,
+      "lon": -80.287,
+      "tz": "America/New_York"
+    },
+    "DFW": {
+      "code": "DFW",
+      "name": "达拉斯-沃斯堡国际机场",
+      "city": "达拉斯",
+      "country": "美国",
+      "lat": 32.8998,
+      "lon": -97.0403,
+      "tz": "America/Chicago"
+    },
+    "IAH": {
+      "code": "IAH",
+      "name": "休斯顿乔治·布什洲际机场",
+      "city": "休斯顿",
+      "country": "美国",
+      "lat": 29.9902,
+      "lon": -95.3368,
+      "tz": "America/Chicago"
+    },
+    "DEN": {
+      "code": "DEN",
+      "name": "丹佛国际机场",
+      "city": "丹佛",
+      "country": "美国",
+      "lat": 39.8561,
+      "lon": -104.6737,
+      "tz": "America/Denver"
+    },
+    "LAX": {
+      "code": "LAX",
+      "name": "洛杉矶国际机场",
+      "city": "洛杉矶",
+      "country": "美国",
+      "lat": 33.9416,
+      "lon": -118.4085,
+      "tz": "America/Los_Angeles"
+    },
+    "SFO": {
+      "code": "SFO",
+      "name": "旧金山国际机场",
+      "city": "旧金山",
+      "country": "美国",
+      "lat": 37.6213,
+      "lon": -122.379,
+      "tz": "America/Los_Angeles"
+    },
+    "SJC": {
+      "code": "SJC",
+      "name": "圣何塞国际机场",
+      "city": "圣何塞",
+      "country": "美国",
+      "lat": 37.3639,
+      "lon": -121.9289,
+      "tz": "America/Los_Angeles"
+    },
+    "SEA": {
+      "code": "SEA",
+      "name": "西雅图-塔科马国际机场",
+      "city": "西雅图",
+      "country": "美国",
+      "lat": 47.4502,
+      "lon": -122.3088,
+      "tz": "America/Los_Angeles"
+    },
+    "LAS": {
+      "code": "LAS",
+      "name": "拉斯维加斯哈里·里德机场",
+      "city": "拉斯维加斯",
+      "country": "美国",
+      "lat": 36.084,
+      "lon": -115.1537,
+      "tz": "America/Los_Angeles"
+    },
+    "SAN": {
+      "code": "SAN",
+      "name": "圣迭戈国际机场",
+      "city": "圣迭戈",
+      "country": "美国",
+      "lat": 32.7338,
+      "lon": -117.1933,
+      "tz": "America/Los_Angeles"
+    },
+    "PDX": {
+      "code": "PDX",
+      "name": "波特兰国际机场",
+      "city": "波特兰",
+      "country": "美国",
+      "lat": 45.5898,
+      "lon": -122.5951,
+      "tz": "America/Los_Angeles"
+    },
+    "MSP": {
+      "code": "MSP",
+      "name": "明尼阿波利斯-圣保罗机场",
+      "city": "明尼阿波利斯",
+      "country": "美国",
+      "lat": 44.8848,
+      "lon": -93.2223,
+      "tz": "America/Chicago"
+    },
+    "DTW": {
+      "code": "DTW",
+      "name": "底特律都会韦恩县机场",
+      "city": "底特律",
+      "country": "美国",
+      "lat": 42.2162,
+      "lon": -83.3554,
+      "tz": "America/Detroit"
+    },
+    "PHL": {
+      "code": "PHL",
+      "name": "费城国际机场",
+      "city": "费城",
+      "country": "美国",
+      "lat": 39.8744,
+      "lon": -75.2424,
+      "tz": "America/New_York"
+    },
+    "HNL": {
+      "code": "HNL",
+      "name": "檀香山国际机场",
+      "city": "檀香山",
+      "country": "美国",
+      "lat": 21.3187,
+      "lon": -157.9225,
+      "tz": "Pacific/Honolulu"
+    },
+    "ANC": {
+      "code": "ANC",
+      "name": "安克雷奇泰德·史蒂文斯机场",
+      "city": "安克雷奇",
+      "country": "美国",
+      "lat": 61.1743,
+      "lon": -149.9985,
+      "tz": "America/Anchorage"
+    },
+    "YYZ": {
+      "code": "YYZ",
+      "name": "多伦多皮尔逊国际机场",
+      "city": "多伦多",
+      "country": "加拿大",
+      "lat": 43.6777,
+      "lon": -79.6248,
+      "tz": "America/Toronto"
+    },
+    "YVR": {
+      "code": "YVR",
+      "name": "温哥华国际机场",
+      "city": "温哥华",
+      "country": "加拿大",
+      "lat": 49.1967,
+      "lon": -123.1815,
+      "tz": "America/Vancouver"
+    },
+    "YUL": {
+      "code": "YUL",
+      "name": "蒙特利尔特鲁多国际机场",
+      "city": "蒙特利尔",
+      "country": "加拿大",
+      "lat": 45.4706,
+      "lon": -73.7408,
+      "tz": "America/Toronto"
+    },
+    "YYC": {
+      "code": "YYC",
+      "name": "卡尔加里国际机场",
+      "city": "卡尔加里",
+      "country": "加拿大",
+      "lat": 51.1215,
+      "lon": -114.0076,
+      "tz": "America/Edmonton"
+    },
+    "MEX": {
+      "code": "MEX",
+      "name": "墨西哥城贝尼托·华雷斯机场",
+      "city": "墨西哥城",
+      "country": "墨西哥",
+      "lat": 19.4363,
+      "lon": -99.0721,
+      "tz": "America/Mexico_City"
+    },
+    "CUN": {
+      "code": "CUN",
+      "name": "坎昆国际机场",
+      "city": "坎昆",
+      "country": "墨西哥",
+      "lat": 21.0365,
+      "lon": -86.8771,
+      "tz": "America/Cancun"
+    },
+    "GRU": {
+      "code": "GRU",
+      "name": "圣保罗瓜鲁柳斯国际机场",
+      "city": "圣保罗",
+      "country": "巴西",
+      "lat": -23.4356,
+      "lon": -46.4731,
+      "tz": "America/Sao_Paulo"
+    },
+    "GIG": {
+      "code": "GIG",
+      "name": "里约热内卢加利昂机场",
+      "city": "里约热内卢",
+      "country": "巴西",
+      "lat": -22.81,
+      "lon": -43.2506,
+      "tz": "America/Sao_Paulo"
+    },
+    "EZE": {
+      "code": "EZE",
+      "name": "布宜诺斯艾利斯埃塞萨机场",
+      "city": "布宜诺斯艾利斯",
+      "country": "阿根廷",
+      "lat": -34.8222,
+      "lon": -58.5358,
+      "tz": "America/Argentina/Buenos_Aires"
+    },
+    "SCL": {
+      "code": "SCL",
+      "name": "圣地亚哥阿图罗·梅里诺·贝尼特斯机场",
+      "city": "圣地亚哥",
+      "country": "智利",
+      "lat": -33.393,
+      "lon": -70.7858,
+      "tz": "America/Santiago"
+    },
+    "LIM": {
+      "code": "LIM",
+      "name": "利马豪尔赫·查韦斯机场",
+      "city": "利马",
+      "country": "秘鲁",
+      "lat": -12.0219,
+      "lon": -77.1143,
+      "tz": "America/Lima"
+    },
+    "BOG": {
+      "code": "BOG",
+      "name": "波哥大埃尔多拉多机场",
+      "city": "波哥大",
+      "country": "哥伦比亚",
+      "lat": 4.7016,
+      "lon": -74.1469,
+      "tz": "America/Bogota"
+    },
+    "PTY": {
+      "code": "PTY",
+      "name": "巴拿马城托库门机场",
+      "city": "巴拿马城",
+      "country": "巴拿马",
+      "lat": 9.0714,
+      "lon": -79.3835,
+      "tz": "America/Panama"
+    },
+    "SYD": {
+      "code": "SYD",
+      "name": "悉尼金斯福德·史密斯机场",
+      "city": "悉尼",
+      "country": "澳大利亚",
+      "lat": -33.9399,
+      "lon": 151.1753,
+      "tz": "Australia/Sydney"
+    },
+    "MEL": {
+      "code": "MEL",
+      "name": "墨尔本图拉马林机场",
+      "city": "墨尔本",
+      "country": "澳大利亚",
+      "lat": -37.669,
+      "lon": 144.841,
+      "tz": "Australia/Melbourne"
+    },
+    "BNE": {
+      "code": "BNE",
+      "name": "布里斯班机场",
+      "city": "布里斯班",
+      "country": "澳大利亚",
+      "lat": -27.3942,
+      "lon": 153.1218,
+      "tz": "Australia/Brisbane"
+    },
+    "PER": {
+      "code": "PER",
+      "name": "珀斯机场",
+      "city": "珀斯",
+      "country": "澳大利亚",
+      "lat": -31.9385,
+      "lon": 115.9672,
+      "tz": "Australia/Perth"
+    },
+    "AKL": {
+      "code": "AKL",
+      "name": "奥克兰国际机场",
+      "city": "奥克兰",
+      "country": "新西兰",
+      "lat": -37.0082,
+      "lon": 174.785,
+      "tz": "Pacific/Auckland"
+    },
+    "CHC": {
+      "code": "CHC",
+      "name": "基督城国际机场",
+      "city": "基督城",
+      "country": "新西兰",
+      "lat": -43.4894,
+      "lon": 172.5322,
+      "tz": "Pacific/Auckland"
+    },
+    "WLG": {
+      "code": "WLG",
+      "name": "惠灵顿机场",
+      "city": "惠灵顿",
+      "country": "新西兰",
+      "lat": -41.3272,
+      "lon": 174.8053,
+      "tz": "Pacific/Auckland"
+    },
+    "NAN": {
+      "code": "NAN",
+      "name": "楠迪国际机场",
+      "city": "楠迪",
+      "country": "斐济",
+      "lat": -17.7554,
+      "lon": 177.4434,
+      "tz": "Pacific/Fiji"
+    },
+    "JNB": {
+      "code": "JNB",
+      "name": "约翰内斯堡奥利弗·坦博机场",
+      "city": "约翰内斯堡",
+      "country": "南非",
+      "lat": -26.1367,
+      "lon": 28.2411,
+      "tz": "Africa/Johannesburg"
+    },
+    "CPT": {
+      "code": "CPT",
+      "name": "开普敦国际机场",
+      "city": "开普敦",
+      "country": "南非",
+      "lat": -33.9715,
+      "lon": 18.6021,
+      "tz": "Africa/Johannesburg"
+    },
+    "CAI": {
+      "code": "CAI",
+      "name": "开罗国际机场",
+      "city": "开罗",
+      "country": "埃及",
+      "lat": 30.1219,
+      "lon": 31.4056,
+      "tz": "Africa/Cairo"
+    },
+    "CMN": {
+      "code": "CMN",
+      "name": "卡萨布兰卡穆罕默德五世机场",
+      "city": "卡萨布兰卡",
+      "country": "摩洛哥",
+      "lat": 33.3675,
+      "lon": -7.5898,
+      "tz": "Africa/Casablanca"
+    },
+    "ADD": {
+      "code": "ADD",
+      "name": "亚的斯亚贝巴博莱机场",
+      "city": "亚的斯亚贝巴",
+      "country": "埃塞俄比亚",
+      "lat": 8.9779,
+      "lon": 38.7993,
+      "tz": "Africa/Addis_Ababa"
+    },
+    "NBO": {
+      "code": "NBO",
+      "name": "内罗毕乔莫·肯雅塔机场",
+      "city": "内罗毕",
+      "country": "肯尼亚",
+      "lat": -1.3192,
+      "lon": 36.9278,
+      "tz": "Africa/Nairobi"
+    },
+    "LOS": {
+      "code": "LOS",
+      "name": "拉各斯穆尔塔拉·穆罕默德机场",
+      "city": "拉各斯",
+      "country": "尼日利亚",
+      "lat": 6.5774,
+      "lon": 3.3212,
+      "tz": "Africa/Lagos"
+    }
+  },
+  "airlines": {
+    "CA": {
+      "name": "中国国际航空",
+      "short": "国航",
+      "color": "#ff5d6c"
+    },
+    "MU": {
+      "name": "中国东方航空",
+      "short": "东航",
+      "color": "#ff9f43"
+    },
+    "CZ": {
+      "name": "中国南方航空",
+      "short": "南航",
+      "color": "#38bdf8"
+    },
+    "HU": {
+      "name": "海南航空",
+      "short": "海航",
+      "color": "#ffd166"
+    },
+    "3U": {
+      "name": "四川航空",
+      "short": "川航",
+      "color": "#ff6fb5"
+    },
+    "ZH": {
+      "name": "深圳航空",
+      "short": "深航",
+      "color": "#f472b6"
+    },
+    "MF": {
+      "name": "厦门航空",
+      "short": "厦航",
+      "color": "#60a5fa"
+    },
+    "CX": {
+      "name": "国泰航空",
+      "short": "国泰",
+      "color": "#3ddc97"
+    },
+    "NH": {
+      "name": "全日空",
+      "short": "ANA",
+      "color": "#8b9dff"
+    },
+    "JL": {
+      "name": "日本航空",
+      "short": "JAL",
+      "color": "#ff7a59"
+    },
+    "KE": {
+      "name": "大韩航空",
+      "short": "大韩",
+      "color": "#5eead4"
+    },
+    "OZ": {
+      "name": "韩亚航空",
+      "short": "韩亚",
+      "color": "#fda4af"
+    },
+    "SQ": {
+      "name": "新加坡航空",
+      "short": "新航",
+      "color": "#fbbf24"
+    },
+    "TG": {
+      "name": "泰国国际航空",
+      "short": "泰航",
+      "color": "#c084fc"
+    },
+    "MH": {
+      "name": "马来西亚航空",
+      "short": "马航",
+      "color": "#7dd3fc"
+    },
+    "EK": {
+      "name": "阿联酋航空",
+      "short": "阿联酋",
+      "color": "#f87171"
+    },
+    "QR": {
+      "name": "卡塔尔航空",
+      "short": "卡塔尔",
+      "color": "#e879a9"
+    },
+    "EY": {
+      "name": "阿提哈德航空",
+      "short": "阿提哈德",
+      "color": "#d4a373"
+    },
+    "TK": {
+      "name": "土耳其航空",
+      "short": "土航",
+      "color": "#fb7185"
+    },
+    "LH": {
+      "name": "汉莎航空",
+      "short": "汉莎",
+      "color": "#facc15"
+    },
+    "AF": {
+      "name": "法国航空",
+      "short": "法航",
+      "color": "#93c5fd"
+    },
+    "BA": {
+      "name": "英国航空",
+      "short": "英航",
+      "color": "#a5b4fc"
+    },
+    "KL": {
+      "name": "荷兰皇家航空",
+      "short": "荷航",
+      "color": "#67e8f9"
+    },
+    "UA": {
+      "name": "美国联合航空",
+      "short": "美联航",
+      "color": "#818cf8"
+    },
+    "AA": {
+      "name": "美国航空",
+      "short": "美航",
+      "color": "#f97316"
+    },
+    "DL": {
+      "name": "达美航空",
+      "short": "达美",
+      "color": "#f43f5e"
+    },
+    "AC": {
+      "name": "加拿大航空",
+      "short": "加航",
+      "color": "#fb923c"
+    },
+    "QF": {
+      "name": "澳洲航空",
+      "short": "澳航",
+      "color": "#ef4444"
+    },
+    "NZ": {
+      "name": "新西兰航空",
+      "short": "新西兰",
+      "color": "#a3e635"
+    }
+  }
+}

@@ -69,6 +69,16 @@ ipcMain.handle("fl:write", (e, ch, text) => {
   }
 });
 
+// A fixed packaged asset; the renderer cannot turn this into a file-read IPC.
+let offlineLandMaskURI;
+ipcMain.handle("fl:offline-land-mask", () => {
+  if (offlineLandMaskURI === undefined) {
+    const mask = fs.readFileSync(path.join(__dirname, "..", "ios", "FlightLog", "LandMask.png"));
+    offlineLandMaskURI = "data:image/png;base64," + mask.toString("base64");
+  }
+  return offlineLandMaskURI;
+});
+
 ipcMain.handle("fl:fetch", async (e, req) => {
   const fail = msg => ({ status: 599, bodyB64: Buffer.from(String(msg)).toString("base64"), headers: {} });
   try {
@@ -100,7 +110,7 @@ ipcMain.handle("fl:fetch", async (e, req) => {
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1024, minHeight: 700,
-    backgroundColor: "#070b16", title: "航迹 FlightLog",
+    backgroundColor: "#080f1b", title: "航迹 FlightLog",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true, sandbox: true, nodeIntegration: false

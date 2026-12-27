@@ -6,14 +6,13 @@
 <title>航迹 FlightLog · 个人飞行日志</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230b1424'/%3E%3Cpath d='M16 5l2.2 8.2 8.8 3.3-8.8 1.7L16 27l-2.2-8.8L5 16.5l8.8-3.3z' fill='%2338e1ff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="vendor/liquid-glass/glass.css?v=20261201bb">
-<link rel="stylesheet" href="styles.css?v=20261201bb">
+<link rel="stylesheet" href="styles.css?v=2.0.0">
 </head>
 <body>
 <div class="bg-aurora" aria-hidden="true"></div>
 <div class="bg-grain" aria-hidden="true"></div>
 
-<header class="topbar lg lg--thin lg--lite">
+<header class="topbar">
   <div class="brand">
     <span class="brand-mark">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>
@@ -21,14 +20,14 @@
     <span class="brand-text">航迹<small>FLIGHTLOG</small></span>
   </div>
   <nav class="main-nav lg lg--thin" id="main-nav" aria-label="主导航">
-    <button class="nav-btn active" data-view="map"><svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm7.9 9h-3.4a15.6 15.6 0 0 0-1.2-5.6A8 8 0 0 1 19.9 11zM12 4c.9 1.2 2.1 3.6 2.4 7H9.6C9.9 7.6 11.1 5.2 12 4zM4.1 13h3.4c.1 2 .6 3.9 1.2 5.6A8 8 0 0 1 4.1 13zm3.4-2H4.1a8 8 0 0 1 4.6-5.6A15.6 15.6 0 0 0 7.5 11zm2.1 2h4.8c-.3 3.4-1.5 5.8-2.4 7-.9-1.2-2.1-3.6-2.4-7zm5.7 5.6c.6-1.7 1.1-3.6 1.2-5.6h3.4a8 8 0 0 1-4.6 5.6z"/></svg>航线地图</button>
-    <button class="nav-btn" data-view="log"><svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4z"/></svg>飞行日志</button>
-    <button class="nav-btn" data-view="stats"><svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M4 20V10h3v10zm6.5 0V4h3v16zm6.5 0v-7h3v7z"/></svg>数据总结</button>
+    <button class="nav-btn active" data-view="map"><svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm7.9 9h-3.4a15.6 15.6 0 0 0-1.2-5.6A8 8 0 0 1 19.9 11zM12 4c.9 1.2 2.1 3.6 2.4 7H9.6C9.9 7.6 11.1 5.2 12 4zM4.1 13h3.4c.1 2 .6 3.9 1.2 5.6A8 8 0 0 1 4.1 13zm3.4-2H4.1a8 8 0 0 1 4.6-5.6A15.6 15.6 0 0 0 7.5 11zm2.1 2h4.8c-.3 3.4-1.5 5.8-2.4 7-.9-1.2-2.1-3.6-2.4-7zm5.7 5.6c.6-1.7 1.1-3.6 1.2-5.6h3.4a8 8 0 0 1-4.6 5.6z"/></svg><span class="nb-long">航线地图</span><span class="nb-short">地图</span></button>
+    <button class="nav-btn" data-view="log"><svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4z"/></svg><span class="nb-long">飞行日志</span><span class="nb-short">日志</span></button>
+    <button class="nav-btn" data-view="stats"><svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M4 20V10h3v10zm6.5 0V4h3v16zm6.5 0v-7h3v7z"/></svg><span class="nb-long">数据总结</span><span class="nb-short">总结</span></button>
   </nav>
   <div class="top-actions">
-    <button class="btn-primary lg lg--lite" id="btn-add">
+    <button class="btn-primary lg lg--lite" id="btn-add" aria-label="记录航班">
       <svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
-      记录航班
+      <span class="ba-label">记录航班</span>
     </button>
     <button class="btn-icon lg lg--lite" id="btn-settings" title="设置与数据" aria-label="设置">
       <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5zm9 5.1l-2.2-.4a7 7 0 0 1-.6 1.4l1.3 1.8-1.6 1.6-1.8-1.3a7 7 0 0 1-1.4.6l-.4 2.2h-2.2l-.4-2.2a7 7 0 0 1-1.4-.6l-1.8 1.3-1.6-1.6 1.3-1.8a7 7 0 0 1-.6-1.4l-2.2-.4v-2.2l2.2-.4a7 7 0 0 1 .6-1.4L6.9 7l1.6-1.6 1.8 1.3a7 7 0 0 1 1.4-.6l.4-2.2h2.2l.4 2.2a7 7 0 0 1 1.4.6l1.8-1.3L19.5 7l-1.3 1.8a7 7 0 0 1 .6 1.4l2.2.4z"/></svg>
@@ -39,19 +38,26 @@
 <main>
   <!-- 航线地图 -->
   <section class="view active" id="view-map">
-    <div id="map"></div>
-    <div class="map-hud" id="map-hud"></div>
-    <div class="map-gesture-hint lg lg--thin"><span>双指平移 · 捏合缩放&nbsp;&nbsp;|&nbsp;&nbsp;滚轮缩放</span><button id="btn-pan-dir" type="button">跟手</button></div>
+    <div id="map" hidden></div>
+    <div id="offline-map" class="offline-globe" role="region" tabindex="0"
+         aria-label="离线航迹地球，拖动或方向键旋转，加减键缩放，Home 显示全部航线"></div>
+    <div class="offline-globe-tools lg lg--thin" id="offline-globe-tools" role="group" aria-label="地球缩放">
+      <button id="offline-zoom-in" type="button" aria-label="放大地球">+</button>
+      <button id="offline-zoom-out" type="button" aria-label="缩小地球">−</button>
+    </div>
+    <div class="map-hud lg lg--thin" id="map-hud"></div>
+    <div class="map-gesture-hint lg lg--thin"><span id="map-gesture-text">拖动旋转 · 捏合 / 滚轮缩放</span><button id="btn-pan-dir" type="button">跟手</button></div>
     <div class="basemap-switch lg lg--thin" role="group" aria-label="底图切换">
-      <button data-base="dark" class="active">暗色航图</button>
-      <button data-base="satellite">卫星影像</button>
-      <button data-base="streets">街道地图</button>
+      <button type="button" data-base="globe" class="active" aria-pressed="true">航迹地球<span class="offline-base-label"> · 离线</span></button>
+      <button type="button" data-base="dark" aria-pressed="false">暗色航图</button>
+      <button type="button" data-base="satellite" aria-pressed="false">卫星影像</button>
+      <button type="button" data-base="streets" aria-pressed="false">街道地图</button>
     </div>
     <button class="map-fit lg lg--thin" id="btn-fit" title="缩放至全部航线">
       <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M4 9V4h5v2H6v3zm0 6h2v3h3v2H4zm16-6h-2V6h-3V4h5zm0 6v5h-5v-2h3v-3z"/></svg>
       全部航线
     </button>
-    <div class="map-legend" id="map-legend"></div>
+    <div class="map-legend lg lg--thin"><div id="map-legend" role="group" aria-label="航司筛选"></div></div>
   </section>
 
   <!-- 飞行日志 -->
@@ -88,13 +94,15 @@
   </section>
 </main>
 
-<!-- 航班详情抽屉 -->
+<!-- 航线列表和单个航班共用侧栏。内容切换时保留玻璃采样层。 -->
 <div class="scrim" id="drawer-scrim"></div>
-<aside class="drawer lg lg--thick" id="drawer" data-lg-map-scale="2" aria-label="航班详情"></aside>
+<aside class="drawer lg lg--thin" id="drawer" aria-label="航班详情">
+  <div id="drawer-content"></div>
+</aside>
 
 <!-- 记录 / 编辑航班 -->
 <div class="modal-wrap" id="flight-modal" role="dialog" aria-modal="true" aria-label="记录航班">
-  <div class="modal lg lg--thick" data-lg-map-scale="2">
+  <div class="modal lg lg--thick">
     <header class="modal-head">
       <h3 id="flight-modal-title">记录航班</h3>
       <button class="btn-icon modal-close" data-close="flight-modal" aria-label="关闭">✕</button>
@@ -150,8 +158,10 @@
             <div class="custom-ap" id="custom-dep" hidden>
               <span class="custom-tip" id="tip-dep">未收录的机场，请补充信息：</span>
               <input id="f-dep-name" placeholder="机场名称">
+              <input id="f-dep-city" placeholder="城市">
               <input id="f-dep-lat" type="number" step="any" placeholder="纬度">
               <input id="f-dep-lon" type="number" step="any" placeholder="经度">
+              <input id="f-dep-country" placeholder="国家/地区">
               <input id="f-dep-tz" type="number" step="0.5" placeholder="UTC时差(小时)">
               <button type="button" class="btn-accent ap-save" id="btn-update-dep" hidden>更新机场</button>
             </div>
@@ -162,8 +172,10 @@
             <div class="custom-ap" id="custom-arr" hidden>
               <span class="custom-tip" id="tip-arr">未收录的机场，请补充信息：</span>
               <input id="f-arr-name" placeholder="机场名称">
+              <input id="f-arr-city" placeholder="城市">
               <input id="f-arr-lat" type="number" step="any" placeholder="纬度">
               <input id="f-arr-lon" type="number" step="any" placeholder="经度">
+              <input id="f-arr-country" placeholder="国家/地区">
               <input id="f-arr-tz" type="number" step="0.5" placeholder="UTC时差(小时)">
               <button type="button" class="btn-accent ap-save" id="btn-update-arr" hidden>更新机场</button>
             </div>
@@ -199,12 +211,20 @@
 
 <!-- 设置 -->
 <div class="modal-wrap" id="settings-modal" role="dialog" aria-modal="true" aria-label="设置">
-  <div class="modal modal-narrow lg lg--thick" data-lg-map-scale="2">
+  <div class="modal modal-narrow lg lg--thick">
     <header class="modal-head">
       <h3>设置与数据</h3>
       <button class="btn-icon modal-close" data-close="settings-modal" aria-label="关闭">✕</button>
     </header>
     <div class="modal-body">
+      <section class="set-sec">
+        <h4 id="appearance-label">日志与总结外观</h4>
+        <div class="appearance" id="appearance" role="radiogroup" aria-labelledby="appearance-label">
+          <label><input type="radio" name="appearance" value="light" checked><span>浅色</span></label>
+          <label><input type="radio" name="appearance" value="dark"><span>深色</span></label>
+          <label><input type="radio" name="appearance" value="auto"><span>跟随系统</span></label>
+        </div>
+      </section>
       <section class="set-sec">
         <h4>航班查询 API</h4>
         <div class="provider-card lg lg--lite">
@@ -275,6 +295,7 @@
         <p class="set-desc">所有记录实时写入本机磁盘文件 <code>data/flightlog.json</code>，每次修改自动保留旧版备份（<code>data/backups/</code>）；浏览器仅作离线缓存，不会上传。当前共 <b id="set-count">0</b> 段航程。</p>
         <p class="set-note" id="disk-status"></p>
         <div class="set-btns">
+          <button class="btn-ghost" id="btn-export-xlsx">导出 Excel</button>
           <button class="btn-ghost" id="btn-export">导出 JSON</button>
           <button class="btn-ghost" id="btn-import">导入 JSON</button>
           <input type="file" id="import-file" accept=".json,application/json" hidden>
@@ -288,13 +309,15 @@
 <div class="toast-zone" id="toast-zone"></div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="js/airports.js?v=20261201bb"></script>
-<script src="js/data.js?v=20261201bb"></script>
-<script src="js/stats.js?v=20261201bb"></script>
-<script src="js/sync.js?v=20261201bb"></script>
-<script src="js/motion.js?v=20261201bb"></script>
-<script src="js/app.js?v=20261201bb"></script>
-<!-- Liquid Glass Web v0.1.2 规范运行时（vendor/liquid-glass/refraction-snippet.html 的脚本体，verbatim）；须在 app 初始化之后加载 -->
-<script src="js/liquid-glass.js?v=20261201bb"></script>
+<script src="js/airports.js?v=20261218lg"></script>
+<script src="js/data.js?v=20261218lg"></script>
+<script src="js/stats.js?v=20261218lg"></script>
+<script src="js/sync.js?v=20261218lg"></script>
+<script src="js/motion.js?v=20261218lg"></script>
+<script src="js/offline-globe-surface.js?v=1.1"></script>
+<script src="js/offline-globe-map.js?v=1.2"></script>
+<script src="js/app.js?v=2.0.0"></script>
+<script src="js/export-xlsx.js"></script>
+<script src="js/liquid-glass.js?v=2.0.0"></script>
 </body>
 </html>
