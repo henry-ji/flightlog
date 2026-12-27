@@ -1,0 +1,25 @@
+name: Publish FlightLog v2.0.0
+on:
+  push:
+    branches: [release-upload/v2.0.0-75a6b77]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    if: github.repository == 'henry-ji/flightlog' && github.actor == 'henry-ji'
+    timeout-minutes: 12
+    steps:
+      - name: Fetch this upload and verify the release tag
+        run: |
+          git init -q
+          git remote add origin https://github.com/henry-ji/flightlog.git
+          git fetch -q --depth=1 origin "$GITHUB_SHA" refs/tags/v2.0.0:refs/tags/v2.0.0
+          test "$(git rev-parse 'v2.0.0^{}')" = 75a6b7724d768fa38b9ad43721e752b0f123d3bf
+          git checkout -q --detach "$GITHUB_SHA"
+          sha256sum -c SHA256SUMS
+      - name: Upload verified packages and publish the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 publish.py
