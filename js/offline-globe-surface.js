@@ -29,7 +29,7 @@
     "precision highp float;",
     "uniform vec4 viewport;",
     "uniform vec3 right, up, front;",
-    "uniform bool fullDetail;",
+    "uniform bool fullDetail, daylight;",
     "uniform sampler2D land;",
     "out vec4 result;",
     "const float PI = 3.141592653589793;",
@@ -61,6 +61,10 @@
     "                  (1. - smoothstep(0.,.058,length(fract(cell)-origin)));",
     "    float altitude = radius - 1.;",
     "    float glow = exp(-altitude*7.)*.2 + exp(-altitude*53.)*.48;",
+    "    if (daylight) {",
+    "      result = vec4(vec3(.92,.96,1.) - vec3(.32,.16,.04)*glow,1.);",
+    "      return;",
+    "    }",
     "    vec3 space = mix(vec3(.015,.033,.076), vec3(.027,.089,.165),",
     "                     clamp(1. - length(p-vec2(-.7,.45))*.4,0.,1.));",
     "    result = vec4(space + atmosphere*(.42+light*.85)*glow + stars*.6,1.);",
@@ -81,6 +85,14 @@
     "  vec2 gridScale = vec2(24.,12.);",
     "  vec2 grid = abs(fract(uv*gridScale+.5)-.5) / (gridScale*steps);",
     "  float trace = 1. - smoothstep(0.,.95,min(grid.x,grid.y));",
+    "  if (daylight) {",
+    "    sea = mix(vec3(.46,.70,.84),vec3(.76,.90,.98),lighting);",
+    "    earth = mix(vec3(.32,.59,.57),vec3(.66,.82,.72),lighting);",
+    "    color = mix(sea,earth,terrain) - vec3(.08,.12,.12) *",
+    "      (trace*.45*smoothstep(.05,.40,n.z) + min(coast,1.));",
+    "    result = vec4(mix(color,vec3(.24,.55,.76),pow(1.-n.z,3.8)),1.);",
+    "    return;",
+    "  }",
     "  color += trace * vec3(.04,.08,.10) * smoothstep(.05,.40,n.z);",
     "  color += min(coast,1.) * atmosphere * (.14 + lighting*.16);",
     "  color += atmosphere * (.21 + .50*lighting) * pow(1. - n.z,3.8);",
@@ -189,7 +201,7 @@
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([0]));
-    const uniforms = Object.fromEntries(["viewport", "right", "up", "front", "fullDetail", "land"]
+    const uniforms = Object.fromEntries(["viewport", "right", "up", "front", "fullDetail", "daylight", "land"]
       .map(name => [name, gl.getUniformLocation(program, name)]));
     return { gl, program, texture, uniforms, viewportLimit: gl.getParameter(gl.MAX_VIEWPORT_DIMS) };
   }
@@ -249,7 +261,7 @@
     if (canvas.height !== height) canvas.height = height;
   }
 
-  function softwarePixel(ctx, raster, w, h, c, orientation, full, previous) {
+  function softwarePixel(ctx, raster, w, h, c, orientation, full, previous, daylight) {
     const { right, up, front } = orientation;
     const frame = previous && previous.width === w && previous.height === h ? previous : ctx.createImageData(w, h);
     const data = frame.data, R = Math.min(w,h) * 0.445 * c.zoom;
@@ -270,13 +282,20 @@
         let red, green, blue;
         if (squared > 1) {
           const altitude = Math.sqrt(squared) - 1;
-          const glow = (Math.exp(-altitude * 7) * .2 + Math.exp(-altitude * 53) * .48) *
-            (.42 + .85 * clamp(sx * x + sy * y, 0, 1));
-          const shade = clamp(1 - Math.hypot(x + .7, y - .45) * .4, 0, 1);
-          const star = (((px * 73856093) ^ (py * 19349663)) >>> 0) % 1747 === 42 ? .20 : 0;
-          red = mix(.015,.027,shade) + rgb[0] * glow + star;
-          green = mix(.033,.089,shade) + rgb[1] * glow + star;
-          blue = mix(.076,.165,shade) + rgb[2] * glow + star;
+          const haze = Math.exp(-altitude * 7) * .2 + Math.exp(-altitude * 53) * .48;
+          if (daylight) {
+            red = .92 - .32*haze;
+            green = .96 - .16*haze;
+            blue = 1 - .04*haze;
+          } else {
+            const glow = haze *
+              (.42 + .85 * clamp(sx * x + sy * y, 0, 1));
+            const shade = clamp(1 - Math.hypot(x + .7, y - .45) * .4, 0, 1);
+            const star = (((px * 73856093) ^ (py * 19349663)) >>> 0) % 1747 === 42 ? .20 : 0;
+            red = mix(.015,.027,shade) + rgb[0] * glow + star;
+            green = mix(.033,.089,shade) + rgb[1] * glow + star;
+            blue = mix(.076,.165,shade) + rgb[2] * glow + star;
+          }
         } else {
           const z = Math.sqrt(1 - squared);
           const light = clamp((sx * x + sy * y + sz * z) * .65 + .45, 0, 1);
@@ -298,11 +317,19 @@
           }
           const grid = 1 - smooth(0,.004,Math.min(Math.abs(fract(u*24+.5)-.5),Math.abs(fract(v*12+.5)-.5)));
           const lines = grid * smooth(.05,.40,z);
-          const glow = (.21 + .50 * light) * (1-z) ** 3.8 + coast * (.14 + light*.16);
-          const rim = smooth(.980,1,squared) * (.33 + light*.55);
-          red = mix(mix(.018,.048,light),mix(.05,.10,light),terrain) + .04*lines + rgb[0]*glow + .44*rim;
-          green = mix(mix(.048,.185,light),mix(.16,.37,light),terrain) + .08*lines + rgb[1]*glow + .8*rim;
-          blue = mix(mix(.116,.288,light),mix(.23,.47,light),terrain) + .10*lines + rgb[2]*glow + rim;
+          if (daylight) {
+            const edge = lines*.45 + Math.min(coast, 1);
+            const rim = (1-z) ** 3.8;
+            red = mix(mix(mix(.46,.76,light),mix(.32,.66,light),terrain) - .08*edge,.24,rim);
+            green = mix(mix(mix(.70,.90,light),mix(.59,.82,light),terrain) - .12*edge,.55,rim);
+            blue = mix(mix(mix(.84,.98,light),mix(.57,.72,light),terrain) - .12*edge,.76,rim);
+          } else {
+            const glow = (.21 + .50 * light) * (1-z) ** 3.8 + coast * (.14 + light*.16);
+            const rim = smooth(.980,1,squared) * (.33 + light*.55);
+            red = mix(mix(.018,.048,light),mix(.05,.10,light),terrain) + .04*lines + rgb[0]*glow + .44*rim;
+            green = mix(mix(.048,.185,light),mix(.16,.37,light),terrain) + .08*lines + rgb[1]*glow + .8*rim;
+            blue = mix(mix(.116,.288,light),mix(.23,.47,light),terrain) + .10*lines + rgb[2]*glow + rim;
+          }
         }
         data[i] = red * 255; data[i+1] = green * 255; data[i+2] = blue * 255; data[i+3] = 255;
       }
@@ -316,6 +343,7 @@
       if (!host || typeof host.appendChild !== "function") throw new TypeError("An offline globe host is required");
       this.host = host;
       this.document = host.ownerDocument;
+      this.daylight = this.document.documentElement?.hasAttribute("data-light-map") ?? false;
       this.onFrame = options.onFrame;
       this.width = 0;
       this.height = 0;
@@ -426,7 +454,7 @@
       this._software = this._software || this.softwareCanvas.getContext("2d", { alpha: false });
       if (!this._software) {
         this.mode = "static";
-        this.softwareCanvas.style.background = "radial-gradient(circle at 50% 50%, #12526c 0 26%, #071425 35%, #040913 65%)";
+        this.softwareCanvas.style.background = "var(--globe-placeholder)";
       }
       this.cacheRaster();
       if (this.raster) this.hasTerrain = true;
@@ -451,6 +479,12 @@
       this.draw();
     }
 
+    setLightMode(daylight) {
+      if (this.daylight === daylight) return;
+      this.daylight = daylight;
+      this.draw();
+    }
+
     draw() {
       if (this.destroyed || !(this.width > 0 && this.height > 0)) return;
       const c = this.camera;
@@ -468,6 +502,7 @@
         gl.uniform3fv(uniforms.up, orientation.up);
         gl.uniform3fv(uniforms.front, orientation.front);
         gl.uniform1i(uniforms.fullDetail, this.interactive ? 0 : 1);
+        gl.uniform1i(uniforms.daylight, this.daylight ? 1 : 0);
         gl.uniform1i(uniforms.land, 0);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -477,7 +512,7 @@
         const fit = Math.min(1, limit / Math.max(this.width,this.height));
         const w = Math.max(1, Math.round(this.width * fit)), h = Math.max(1, Math.round(this.height * fit));
         resizeBacking(this.softwareCanvas, w, h);
-        this.lastFrame = softwarePixel(this._software, this.raster, w, h, c, orientation, !this.interactive, this.lastFrame);
+        this.lastFrame = softwarePixel(this._software, this.raster, w, h, c, orientation, !this.interactive, this.lastFrame, this.daylight);
       }
       const rendered = this._gpu ? this.canvas : this._software && this.softwareCanvas;
       if (rendered) this.onFrame?.(rendered, this.interactive);

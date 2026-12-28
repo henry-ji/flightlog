@@ -35,6 +35,7 @@ private final class EarthSurface: MTKView {
     private var queue: MTLCommandQueue?
     private var camera = GlobeCamera()
     private var radius: CGFloat = 0
+    var daylight = false
     private var interactive = false
 
     func update(camera: GlobeCamera, radius: CGFloat, interactive: Bool) {
@@ -72,7 +73,7 @@ private final class EarthSurface: MTKView {
         var params = Uniforms(viewport: SIMD4(Float(drawableSize.width), Float(drawableSize.height),
                                               Float(radius * scale), Float(scale)),
                               right: packed(camera.right), up: packed(camera.up), front: packed(camera.front),
-                              quality: SIMD4(interactive ? 0 : 1, 0, 0, 0))
+                              quality: SIMD4(interactive ? 0 : 1, daylight ? 1 : 0, 0, 0))
         encoder.setRenderPipelineState(resources.pipeline)
         encoder.setFragmentBytes(&params, length: MemoryLayout<Uniforms>.stride, index: 0)
         encoder.setFragmentTexture(resources.texture, index: 0)
@@ -101,7 +102,9 @@ struct FlightGlobe: UIViewRepresentable {
         return globe
     }
 
-    func updateUIView(_ view: GlobeView, context: Context) { view.update(self) }
+    func updateUIView(_ view: GlobeView, context: Context) {
+        view.update(self, daylight: context.environment.colorScheme == .light)
+    }
     static func dismantleUIView(_ view: GlobeView, coordinator: ()) { view.teardown() }
 }
 
@@ -198,7 +201,6 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
         UIImage.SymbolConfiguration(pointSize: 16, weight: .bold))?.withTintColor(.white, renderingMode: .alwaysOriginal)
 
     func prepare(onFailure: @escaping () -> Void) {
-        backgroundColor = UIColor(red: 0.015, green: 0.033, blue: 0.076, alpha: 1)
         setup = Task { [weak self] in
             do {
                 let resources = try await EarthResources.shared.value
@@ -233,7 +235,13 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
         pause()
     }
 
-    func update(_ input: FlightGlobe) {
+    func update(_ input: FlightGlobe, daylight: Bool) {
+        if current == nil || earth.daylight != daylight {
+            backgroundColor = daylight ? UIColor(red: 0.92, green: 0.96, blue: 1, alpha: 1)
+                                       : UIColor(red: 0.015, green: 0.033, blue: 0.076, alpha: 1)
+            earth.daylight = daylight
+            earth.setNeedsDisplay()
+        }
         let old = current
         current = input
         guard old?.book != input.book || old?.hidden != input.hidden || old?.focus != input.focus ||

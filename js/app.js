@@ -66,9 +66,9 @@ const drawerClosed = () => drawerWidth() + 60;
 function writeDrawer(px) {
   drawerEl.style.transform = `translateX(${px}px)`;
   const p = Math.max(0, Math.min(1, 1 - px / drawerWidth()));
-  scrimEl.style.opacity = p;
+  scrimEl.style.opacity = currentView === "map" ? 0 : p;
   // Move the fade with the same spring as the panel, including interrupted drags.
-  if (p > 0) {
+  if (p > 0 && currentView !== "map") {
     logPage.style.setProperty("--covered", (drawerWidth() - px) + "px");
     logPage.style.setProperty("--log-alpha", 1 - .55 * p);
     drawerTopbar.style.setProperty("--bar-alpha", 1 - .5 * p);
@@ -77,12 +77,12 @@ function writeDrawer(px) {
     logPage.style.removeProperty("--log-alpha");
     drawerTopbar.style.removeProperty("--bar-alpha");
   }
-  mainEl.style.transform = p > 0 ? `scale(${1 - .02 * p})` : "";
+  mainEl.style.transform = p > 0 && currentView !== "map" ? `scale(${1 - .02 * p})` : "";
 }
 function springDrawerOpen() {
   drawerEl.inert = false;
   drawerEl.classList.add("show");
-  scrimEl.classList.add("show");
+  scrimEl.classList.toggle("show", currentView !== "map");
   Motion.animate(drawerEl, "x", 0, { damping: 1, response: .38, rest: .5, restV: 5, apply: writeDrawer });
 }
 function closeDrawer(opts = {}) {
@@ -180,13 +180,22 @@ function moveBaseInd(instant = false) {
 }
 
 // 外观只保存在当前设备，地图按底图决定控件配色。
+const DEFAULT_BASEMAP = "globe", BASEMAP_KEY = "flightlog.basemap.v1";
+let currentBasemap = null, offlineGlobe = null, offlineCamera = null;
 const appearanceKey = "flightlog.appearance";
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 const appearance = $("appearance");
 function applyAppearance() {
   const mode = appearance.querySelector(":checked").value;
   const dark = mode === "dark" || (mode === "auto" && systemDark.matches);
-  document.documentElement.dataset.theme = currentView === "map" || dark ? "dark" : "light";
+  // 地图共用一套玻璃基底，街道地图和浅色地球使用相同的深色前景。
+  const root = document.documentElement;
+  root.dataset.theme = currentView === "map" || dark ? "dark" : "light";
+  root.toggleAttribute("data-light-map", currentBasemap === "streets" || (currentBasemap === DEFAULT_BASEMAP && !dark));
+  if (offlineGlobe && offlineGlobe.surface.daylight !== !dark) {
+    offlineGlobe.surface.setLightMode(!dark);
+    offlineGlobe.refresh();
+  }
 }
 function restoreAppearance(value) {
   const inputs = appearance.querySelectorAll("input");
@@ -231,8 +240,6 @@ document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", (
 /* ============ 地图 ============ */
 let map = null, routeLayer = null, airportLayer = null, baseLayer = null, labelLayer = null;
 let tileWarned = false;
-const DEFAULT_BASEMAP = "globe", BASEMAP_KEY = "flightlog.basemap.v1";
-let currentBasemap = null, offlineGlobe = null, offlineCamera = null;
 
 const BASEMAPS = {
   dark: {
@@ -290,6 +297,9 @@ function buildOnlineMap() {
     maxBounds: [[-85, -540], [85, 540]], maxBoundsViscosity: .6
   });
   map.getContainer().addEventListener("wheel", onMapWheel, { passive: false });
+  map.on("click", e => {
+    if (e.sourceTarget === map && drawerList) closeDrawer();
+  });
   map.on("zoomend", renderMapRoutes);
   map.on("resize", renderMapRoutes);
   map.attributionControl.setPrefix(false);
@@ -345,6 +355,7 @@ function setBasemap(key, save = false) {
   if (key === currentBasemap) return;
   currentBasemap = key;
   document.documentElement.dataset.basemap = key;
+  applyAppearance();
   baseEl.querySelectorAll("button").forEach(btn => {
     const on = btn.dataset.base === key;
     btn.classList.toggle("active", on);
@@ -367,7 +378,8 @@ function setBasemap(key, save = false) {
     try {
       offlineGlobe = new OfflineGlobeMap($("offline-map"), {
         textureURL, camera: offlineCamera, panDirection: () => settings.panDir,
-        tooltip: globeTooltip, select: selectGlobeFeature
+        tooltip: globeTooltip, select: selectGlobeFeature,
+        onEmptyClick: () => { if (drawerList) closeDrawer(); }
       });
     } catch (error) {
       const status = document.createElement("div");
@@ -574,7 +586,7 @@ function renderMapRoutes() {
         off += len;
       }
       /* 透明宽命中线承载悬停/点击：pointer-events:stroke 见 styles.css，避免色段交界处提示框闪烁 */
-      const hit = L.polyline(shift(base, k), { color: "#fff", weight: 12, opacity: 0, className: "route-hit" });
+      const hit = L.polyline(shift(base, k), { color: "#fff", weight: 12, opacity: 0, bubblingMouseEvents: false, className: "route-hit" });
       hit.bindTooltip(tip, { sticky: true, opacity: 1, className: "flight-tip tip-multi lg lg--thin", direction: "top", offset: [0, -8] });
       hit.on("mouseover", e => { dashes.forEach(d => d.ly.setStyle({ weight: d.w1, opacity: 1 })); glow.setStyle({ opacity: .3 }); placeTip(hit, e.latlng); });
       hit.on("mousemove", e => placeTip(hit, e.latlng));
@@ -775,6 +787,7 @@ function renderStatsView() {
 /* ============ 详情抽屉 ============ */
 // 一个机场列出全部进出港航班，两个机场只列出往返航班。
 function openMapDrawer(a, b = null) {
+  if (drawerList) { closeDrawer(); return; }
   offlineGlobe?.hideTip();
   drawerList = { a, b, scrollTop: 0 };
   renderMapDrawer();
@@ -803,14 +816,15 @@ function routeTicketHTML(f) {
   const delay = f.arrDelayMin == null ? "" :
     `<span class="delay-tag ${delayClass(f.arrDelayMin)}">${fmtDelay(f.arrDelayMin)}</span>`;
   const time = f.durationMin ? fmtDurationShort(f.durationMin) : "";
-  const equipment = [f.aircraft, f.cabin, f.seat].filter(Boolean).join(" · ");
+  const distance = f.distanceKm == null ? "" : fmtKm(f.distanceKm) + " km";
+  const equipment = [f.reg, f.aircraft, f.cabin, f.seat].filter(Boolean).join(" · ");
   return `<button type="button" class="route-ticket drawer-card lg lg--thin" data-lg-lens data-id="${esc(f.id)}"
       style="--c:var(--al-${al.code}, ${al.color})">
     <span class="rt-head">${airlineLogoHTML(f.airline)}<b>${esc(String(f.num ?? "").trim())}</b>
       <span>${esc(al.short)}</span><time>${esc(f.date)} · ${weekdayCN(f.date)}</time></span>
     <span class="rt-journey">
       <span><b>${esc(f.dep)}</b>${esc(f.depTime || "—")}</span>
-      <span class="rt-arc">${arcSVG(al)}<span>${time}</span></span>
+      <span class="rt-arc">${arcSVG(al)}<span>${[time, distance].filter(Boolean).join(" · ")}</span></span>
       <span><b>${esc(f.arr)}</b>${esc(f.arrTime || "—")}</span>
     </span>
     <span class="rt-foot"><span>${esc(equipment || "航班详情")}</span>${delay}<span class="fr-caret" aria-hidden="true">›</span></span>
@@ -875,6 +889,9 @@ function openDrawer(id) {
   const al = airlineInfo(f.airline, f.airlineName);
   const da = aps[f.dep], aa = aps[f.arr];
   const dayOff = arrDayOffset(f, aps);
+  const aircraftFields = drawerList
+    ? [["机号", f.reg], ["机型", f.aircraft]]
+    : [["机型", f.aircraft], ["机号", f.reg]];
   drawerEl.setAttribute("aria-label", "航班详情");
   drawerContent.style.setProperty("--c", `var(--al-${al.code}, ${al.color})`);
   drawerContent.innerHTML = `
@@ -908,8 +925,8 @@ function openDrawer(id) {
         <div class="d-chip lg lg--thin" data-lg-lens><b>${esc(f.cabin || "经济舱")}</b>${f.seat ? "座位 " + esc(f.seat) : "舱位"}</div>
       </div>
       <div class="drawer-fields drawer-card lg lg--thin" data-lg-lens>
-        <div class="df"><span>机型</span><b>${esc(f.aircraft || "—")}</b></div>
-        <div class="df"><span>机号</span><b>${esc(f.reg || "—")}</b></div>
+        ${aircraftFields.map(([label, value]) =>
+          `<div class="df"><span>${label}</span><b>${esc(value || "—")}</b></div>`).join("")}
         <div class="df"><span>出发国家/地区</span><b>${esc(da ? da.country : "—")}</b></div>
         <div class="df"><span>到达国家/地区</span><b>${esc(aa ? aa.country : "—")}</b></div>
       </div>
@@ -937,6 +954,12 @@ function openDrawer(id) {
     }
   };
 }
+// Both maps distinguish taps from drags themselves, including synthetic clicks after a pan.
+document.addEventListener("click", e => {
+  if (!drawerList || drawerEl.contains(e.target)) return;
+  if (e.target.closest("#offline-map, #map") && !e.target.closest(".leaflet-control")) return;
+  closeDrawer();
+}, true);
 $("drawer-scrim").addEventListener("click", closeDrawer);
 
 function deleteFlight(id) {
@@ -1793,7 +1816,7 @@ function initGestures() {
   const ignoreInteractive = e => !!e.target.closest("button, input, select, textarea, a, summary, .al-swatch");
   Motion.attachDrag(drawerEl, {
     axis: "x", sign: 1, dim: drawerWidth(),
-    isActive: () => drawerEl.classList.contains("show"),
+    isActive: () => currentView !== "map" && drawerEl.classList.contains("show"),
     ignore: ignoreInteractive,
     value: () => Motion.value(drawerEl, "x"),
     onGrab: () => Motion.stop(drawerEl, "x"),

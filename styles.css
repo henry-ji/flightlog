@@ -1052,7 +1052,7 @@ html.native-ios .modal-wrap { padding-top: calc(var(--header-h) + 18px + var(--s
 /* 浅色底图改用深色前景，玻璃本身保持无色。 */
 .top-actions, .brand, .leaflet-control-attribution { text-shadow: 0 1px 4px #000c; }
 .top-actions button { text-shadow: inherit; }
-html[data-basemap="streets"]:has(#view-map.active) :is(.topbar, #view-map) {
+html[data-light-map]:has(#view-map.active) :is(.topbar, #view-map) {
   --text: #071c30;
   --muted: #19374b;
   --cyan: #005a78;
@@ -1060,16 +1060,16 @@ html[data-basemap="streets"]:has(#view-map.active) :is(.topbar, #view-map) {
   --green: #005941;
   color: var(--text);
 }
-html[data-basemap="streets"]:has(#view-map.active) :is(.brand, .top-actions, .lg--thin, .leaflet-control-attribution) {
+html[data-light-map]:has(#view-map.active) :is(.brand, .top-actions, .lg--thin, .leaflet-control-attribution) {
   text-shadow: 0 1px 3px #fffd;
   --muted: #19374b;
 }
-html[data-basemap="streets"] #view-map :is(.lg--thin, .leaflet-control-zoom, .flight-tip),
-html[data-basemap="streets"]:has(#view-map.active) .topbar .lg {
+html[data-light-map] #view-map :is(.lg--thin, .leaflet-control-zoom, .flight-tip),
+html[data-light-map]:has(#view-map.active) .topbar .lg {
   background: linear-gradient(145deg, #ffffff70, #ffffff30);
 }
-html[data-basemap="streets"] #view-map .flight-tip { --muted: #19374b; --dim: #31495a; }
-html[data-basemap="streets"]:has(#view-map.active) .top-actions .btn-icon { color: var(--text); }
+html[data-light-map] #view-map .flight-tip { --muted: #19374b; --dim: #31495a; }
+html[data-light-map]:has(#view-map.active) .top-actions .btn-icon { color: var(--text); }
 :where(.search-box, .log-toolbar select, .btn-ghost, .btn-accent, .btn-danger, .modal .btn-icon,
     .form-grid input, .form-grid textarea, .form-grid select, .lookup-row input, .set-row input) {
   -webkit-backdrop-filter: blur(8px) saturate(140%);
@@ -1332,7 +1332,7 @@ body:has(.drawer.show) #view-log {
   .main-nav .nav-btn.active { font-weight: 700; }
   .main-nav .seg-ind { background: color-mix(in srgb, var(--cyan) 17%, var(--deck-card)); border: 1px solid var(--deck-line); }
   .top-actions .btn-icon { width: 44px; height: 44px; background: var(--deck-glass); }
-  .top-actions #btn-add, html[data-basemap="streets"] .top-actions #btn-add,
+  .top-actions #btn-add, html[data-light-map] .top-actions #btn-add,
   .form-actions .btn-primary {
     background: var(--deck-action);
     color: var(--deck-action-text);
@@ -1474,7 +1474,7 @@ body:has(.drawer.show) #view-log {
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
     .hero-km::before { display: none; }
-    .top-actions #btn-add, html[data-basemap="streets"] .top-actions #btn-add, .form-actions .btn-primary {
+    .top-actions #btn-add, html[data-light-map] .top-actions #btn-add, .form-actions .btn-primary {
       color: var(--text); background: var(--deck-card);
       outline: 1px solid currentColor;
     }
@@ -1494,7 +1494,12 @@ body:has(.drawer.show) #view-log {
   overflow: hidden;
   touch-action: none;
   cursor: grab;
+  --globe-placeholder: radial-gradient(circle, #12526c 0 26%, #071425 35%, #040913 65%);
   background: #071020;
+}
+[data-light-map] .offline-globe {
+  --globe-placeholder: radial-gradient(circle, #b8dff5 0 26%, #ebf5ff 35%);
+  background: #ebf5ff;
 }
 .offline-globe-surface, .offline-globe-ink { pointer-events: none; }
 .offline-globe-ink { width: 100%; height: 100%; }
@@ -1549,6 +1554,17 @@ html[data-basemap="globe"] .map-gesture-hint { padding-inline: 12px; }
     color: #062d40;
   }
   .offline-globe-tip[data-lg-refraction] { background: #11263c95; }
+  html[data-light-map] #view-map :is(.offline-globe-tip, .offline-globe-status) {
+    color: var(--text); box-shadow: var(--lg-shadow-sm);
+  }
+  html[data-light-map] .offline-globe-tools {
+    padding: 0; border-radius: 20px; box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
+  }
+  html[data-light-map] .offline-globe-tools button {
+    width: 34px; height: 34px; font: bold 22px/34px "Lucida Console", Monaco, monospace;
+    border-radius: 0; border-bottom: 1px solid var(--hairline); border-top: none;
+  }
+  html[data-light-map] .offline-globe-tools button:hover { background: #ffffff21; }
   .drawer.lg--thin, .modal.lg--thick[data-lg-refraction] {
     background: color-mix(in srgb, var(--deck-card) 67%, transparent);
     --frost: 8px;
@@ -1600,18 +1616,18 @@ html[data-basemap="globe"] .map-gesture-hint { padding-inline: 12px; }
 .rt-journey b { display: block; font-size: 24px; line-height: 1.25; margin-bottom: 3px; }
 .rt-journey > span:last-child { text-align: right; }
 .rt-arc {
-  flex: 1; min-width: 0; max-width: 116px; text-align: center; color: var(--muted);
+  flex: 1; min-width: 0; max-width: 160px; text-align: center; color: var(--muted);
   font: 550 12px var(--deck-numerals);
 }
 .rt-arc svg { display: block; width: 100%; height: 23px; margin-bottom: 3px; }
 .rt-foot { padding-top: 10px; border-top: 1px dashed #b8d7fa38; color: var(--muted); font-size: 12px; }
-.rt-foot > span:first-child { margin-right: auto; }
+.rt-foot > span:first-child { margin-right: auto; white-space: normal; overflow-wrap: anywhere; }
 .rt-foot .delay-tag { align-self: center; font-size: 11px; }
 #drawer button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 #drawer [data-lg-lens] > .lg-sample { opacity: .2; }
 #drawer > .lg-sample { opacity: .42; }
-html[data-basemap="streets"]:has(#view-map.active) #drawer :is(.lg--thin, .drawer-heading),
-html[data-basemap="streets"]:has(#view-map.active) #drawer {
+html[data-light-map]:has(#view-map.active) #drawer :is(.lg--thin, .drawer-heading),
+html[data-light-map]:has(#view-map.active) #drawer {
   --muted: #d3deec; --dim: #bfcee0; text-shadow: 0 1px 3px #0009;
 }
 @media (max-width: 390px) {

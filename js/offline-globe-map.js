@@ -236,6 +236,8 @@
       }
 
       const covered = [];
+      const daylight = this.surface.daylight;
+      const labelColor = daylight ? getComputedStyle(this.host).color : "#effbff";
       ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -251,8 +253,8 @@
         if (covered.length < 70 && visible(x, y - 12, 0) && !covered.some(([bx, by, bw, bh]) =>
             rect[0] < bx + bw + 3 && rect[0] + w + 3 > bx && rect[1] < by + bh + 3 && rect[1] + 20 > by)) {
           covered.push(rect);
-          ctx.fillStyle = "#0c223fe6"; ctx.fillRect(...rect);
-          ctx.fillStyle = "#effbff"; ctx.fillText(ap.code, x, rect[1] + 8.5);
+          ctx.fillStyle = daylight ? "#ffffffda" : "#0c223fe6"; ctx.fillRect(...rect);
+          ctx.fillStyle = labelColor; ctx.fillText(ap.code, x, rect[1] + 8.5);
           this.visibleAirports.push({ type: "airport", item: ap, x, y, rect });
         } else this.visibleAirports.push({ type: "airport", item: ap, x, y });
       }
@@ -359,6 +361,7 @@
         if (e.type === "pointerup" && !this.dragged) {
           const hit = this.hit(...this.point(e));
           if (hit) this.options.select(hit);
+          else this.options.onEmptyClick?.();
         }
       };
       on("pointerup", end);

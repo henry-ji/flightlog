@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const root = path.resolve(__dirname, "..");
-const trip = { dep: "PEK", arr: "SHA", depTime: "09:15", arrTime: "11:30", airline: "CA" };
+const trip = { dep: "PEK", arr: "SHA", depTime: "09:15", arrTime: "11:30", airline: "CA", aircraft: "A320", reg: "B-1234" };
 const flights = [
   { ...trip, id: "out", num: "CA1501", date: "2026-02-10" },
   { ...trip, id: "back", num: "MU5110", airline: "MU", date: "2026-03-08", dep: "SHA", arr: "PEK" },
@@ -37,12 +37,42 @@ async function exercise() {
     return [style.borderRadius, style.padding, style.background, style.color];
   });
   await waitFor(() => offlineGlobe?.visibleRoutes.length === 3);
+  const mapStyles = async () => {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    return [".brand", ".nav-btn.active", ".top-actions .btn-icon", "#btn-add",
+    ".hud-num", ".hud-lab", ".map-gesture-hint", ".basemap-switch button.active", ".map-fit",
+    ".legend-chip", ".legend-chip small", ".map-legend"].map(selector => {
+      const style = getComputedStyle(document.querySelector(selector));
+      return [selector, style.color, style.textShadow, style.background, style.boxShadow];
+    });
+  };
+  const camera = offlineGlobe.getCamera();
+  const surface = offlineGlobe.surface;
+  let globeStyles;
+  const sample = document.createElement("canvas").getContext("2d");
+  restoreAppearance("dark");
+  for (const mode of ["light", "dark"]) {
+    restoreAppearance(mode);
+    // Read the rendered surface synchronously before the WebGL backbuffer clears.
+    sample.drawImage(surface.softwareCanvas || surface.canvas, 0, 0);
+    const green = sample.getImageData(0, 0, 1, 1).data[1];
+    if ((green > 140) !== (mode === "light") ||
+        document.documentElement.hasAttribute("data-light-map") !== (mode === "light") ||
+        JSON.stringify(camera) !== JSON.stringify(offlineGlobe.getCamera())) throw Error(`Globe appearance ${mode}, green channel ${green}`);
+    if (mode === "light") globeStyles = await mapStyles();
+  }
   logFilters.q = $("log-search").value = "unrelated";
   const pin = offlineGlobe.visibleAirports.find(p => p.item.code === "PEK");
   offlineGlobe.options.select(pin);
+  const ticket = document.querySelector(".route-ticket");
+  if (!ticket.querySelector(".rt-foot").textContent.includes("B-1234 · A320") ||
+      !ticket.querySelector(".rt-arc").textContent.includes("2h15m · ") ||
+      !ticket.querySelector(".rt-arc").textContent.includes(" km")) throw Error("Ticket fields");
   const airport = [currentView, ids(), document.querySelector(".drawer-summary").textContent];
   document.querySelector(".route-ticket").click();
   await waitFor(() => document.querySelector(".drawer-fields[data-lg-refraction]"));
+  const firstField = () => document.querySelector(".drawer-fields .df").textContent;
+  if (firstField() !== "机号B-1234") throw Error("Map field order");
   const mapStyle = detailStyle();
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   const airportBack = [ids(), document.activeElement.dataset.id];
@@ -79,10 +109,13 @@ async function exercise() {
   switchView("log");
   document.querySelector('.flight-row[data-id="out"]').click();
   await waitFor(() => document.querySelector(".drawer-fields[data-lg-refraction]"));
+  if (firstField() !== "机型A320") throw Error("Log field order");
   const logStyle = detailStyle();
   const log = [currentView, drawerFlightId, !!$("drawer-back")];
   await close();
-  return { airport, airportBack, offline, detail, restored, online, filteredAirport, afterSync, mapStyle, logStyle, log };
+  switchView("map");
+  setBasemap("streets");
+  return { globeStyles, streetStyles: await mapStyles(), airport, airportBack, offline, detail, restored, online, filteredAirport, afterSync, mapStyle, logStyle, log };
 }
 
 app.whenReady().then(async () => {
@@ -93,6 +126,7 @@ app.whenReady().then(async () => {
   } });
   await win.loadFile(path.join(root, "index.html"));
   const result = await win.webContents.executeJavaScript("(" + exercise.toString() + ")()");
+  assert.deepEqual(result.globeStyles, result.streetStyles);
   assert.deepEqual(result.airport, ["map", ["other", "back", "out"], "3 段航班 · 出发 2 段 · 到达 1 段"]);
   assert.deepEqual(result.airportBack, [["other", "back", "out"], "other"]);
   assert.deepEqual(result.offline.slice(0, 2), ["map", ["back", "out"]]);
@@ -104,6 +138,47 @@ app.whenReady().then(async () => {
   assert.deepEqual(result.afterSync, ["out"]);
   assert.deepEqual(result.log, ["log", "out", false]);
   assert.deepEqual(result.logStyle, result.mapStyle);
+  const run = code => win.webContents.executeJavaScript(code);
+  for (const base of ["globe", "dark"]) {
+    await run(`switchView("map"); setBasemap("${base}"); openMapDrawer("PEK");`);
+    const position = base === "globe" ? "offlineGlobe.getCamera()" : "map.getCenter()";
+    const point = { x: 280, y: 360 };
+    const send = (type, x = point.x) => win.webContents.sendInputEvent({
+      ...point, x, type, button: "left", clickCount: 1, modifiers: type === "mouseMove" ? ["leftButtonDown"] : []
+    });
+    const settle = () => new Promise(resolve => setTimeout(resolve, 180));
+    await settle();
+    await run('new Promise(resolve => { const check = () => Motion.value(drawerEl, "x") === 0 ? resolve() : requestAnimationFrame(check); check(); })');
+    const left = await run('drawerEl.getBoundingClientRect().left');
+    point.x = Math.round(left + 120);
+    point.y = 60;
+    send("mouseDown");
+    for (const dx of [-60, 180]) {
+      send("mouseMove", point.x + dx);
+      assert.equal(await run("drawerEl.getBoundingClientRect().left"), left);
+    }
+    send("mouseUp", point.x + 180);
+    assert.ok(await run("!!drawerList"));
+    point.x = 280;
+    point.y = 360;
+    const initial = await run(position);
+    await run('document.elementFromPoint(280,360).dispatchEvent(new WheelEvent("wheel", {deltaX: 18, bubbles:true}))');
+    await settle();
+    const moved = await run(position);
+    assert.notDeepEqual(moved, initial);
+    send("mouseDown");
+    send("mouseMove", 310);
+    send("mouseMove", 350);
+    await settle();
+    send("mouseUp", 350);
+    await settle();
+    assert.notDeepEqual(await run(position), moved);
+    assert.ok(await run("!!drawerList"));
+    send("mouseDown");
+    send("mouseUp");
+    await settle();
+    assert.equal(await run("drawerList"), null);
+  }
   console.log("Airport, route and log drawer navigation, filtering, sync and glass passed");
   app.exit(0);
 }).catch(err => { console.error(err); app.exit(1); });

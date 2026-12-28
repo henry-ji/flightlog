@@ -81,7 +81,7 @@ struct FlightMapScreen: View {
         .coordinateSpace(name: Self.layoutSpace)
         .onPreferenceChange(MapTopBarBottom.self) { topBarBottom = $0 }
         .animation(reduced ? .easeOut(duration: 0.15) : .easeOut(duration: 0.24), value: navigation.mapRoute?.id)
-        .environment(\.colorScheme, theme == .streets ? scheme : .dark)
+        .environment(\.colorScheme, theme == .streets || theme == .globe ? scheme : .dark)
         .onChange(of: routeVisible) { visible in if visible { expanded = false } }
         .onChange(of: navigation.tab) { _ in expanded = false }
         .onChange(of: store.flights.isEmpty) { empty in if empty { expanded = false } }

@@ -31,15 +31,15 @@
 
 原生版沿用旧版沙盒中的 `Application Support/FlightLog/`。升级前建议导出 JSON，尤其是更换签名或应用标识时。新安装可通过“设置 → 导入、导出与备份”恢复。网页缓存中的外观偏好不会迁移，首次运行默认跟随系统。
 
-## 下载与安装（v2.0.0）
+## 下载与安装（v2.1.0）
 
 见 [Releases](../../releases/latest)。
 
 | 平台 | 附件 | 说明 |
 | --- | --- | --- |
-| macOS 11+ Apple Silicon | `FlightLog-2.0.0-mac-arm64.dmg` / `.zip` | dmg 拖入 Applications；zip 解压即用 |
-| iOS 16+ | `FlightLog-2.0.0-ios.ipa` | **未签名**，需自签后安装（见下） |
-| PC 浏览器 | `FlightLog-2.0.0-pc-browser.zip` | 解压后用 Python 3 运行 `serve.py`，详见包内说明 |
+| macOS 11+ Apple Silicon | `FlightLog-2.1.0-mac-arm64.dmg` / `.zip` | dmg 拖入 Applications；zip 解压即用 |
+| iOS 16+ | `FlightLog-2.1.0-ios.ipa` | **未签名**，需自签后安装（见下） |
+| PC 浏览器 | `FlightLog-2.1.0-pc-browser.zip` | 解压后用 Python 3 运行 `serve.py`，详见包内说明 |
 
 自 v1.1.0 起不再构建 Windows 安装包（v1.0.0 附件中的 exe 为历史遗留）。
 

@@ -6,7 +6,7 @@ struct Camera {
     float4 right;
     float4 up;
     float4 front;
-    float4 quality; // x = full terrain detail
+    float4 quality; // x = full terrain detail, y = light appearance
 };
 
 vertex float4 vertexGlobe(uint id [[vertex_id]]) {
@@ -39,6 +39,9 @@ fragment float4 nightSky(float4 position [[position]], constant Camera& cam [[bu
                       (1.0 - smoothstep(0., .058, length(fract(cell) - origin)));
         float altitude = radius - 1.;
         float glow = exp(-altitude * 7.) * 0.2 + exp(-altitude * 53.) * 0.48;
+        if (cam.quality.y > 0.5) {
+            return float4(float3(.92,.96,1.) - float3(.32,.16,.04) * glow, 1);
+        }
         float3 space = mix(float3(0.015,0.033,0.076), float3(0.027,0.089,0.165),
                            saturate(1.0 - length(p - float2(-0.7, 0.45)) * 0.4));
         return float4(space + atmosphere * (0.42 + light * 0.85) * glow + stars * 0.6, 1);
@@ -65,6 +68,13 @@ fragment float4 nightSky(float4 position [[position]], constant Camera& cam [[bu
     float2 gridScale = float2(24,12);
     float2 grid = abs(fract(uv * gridScale + 0.5) - 0.5) / (gridScale * steps);
     float trace = 1.0 - smoothstep(0., 0.95, min(grid.x, grid.y));
+    if (cam.quality.y > 0.5) {
+        sea = mix(float3(.46,.70,.84), float3(.76,.90,.98), lighting);
+        earth = mix(float3(.32,.59,.57), float3(.66,.82,.72), lighting);
+        color = mix(sea,earth,terrain) - float3(.08,.12,.12) *
+                (trace * .45 * smoothstep(.05,.40,n.z) + min(coast,1.));
+        return float4(mix(color,float3(.24,.55,.76),pow(1.-n.z,3.8)),1);
+    }
     color += trace * float3(0.04,0.08,0.10) * smoothstep(0.05,0.40,n.z);
     color += min(coast,1.) * atmosphere * (0.14 + lighting*0.16);
     color += atmosphere * (0.21 + 0.50 * lighting) * pow(1. - n.z, 3.8);

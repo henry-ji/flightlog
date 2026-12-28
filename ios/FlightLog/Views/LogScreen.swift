@@ -194,6 +194,7 @@ struct DetailScreen: View {
                             Label("删除航段", systemImage: "trash").frame(minHeight: 44)
                         }.padding(.bottom)
                     }.page().padding(.vertical)
+                        .background { if mapGlass { DrawerScrollTop() } }
                 }
                 .scrollDisabled(!panelScrollEnabled)
                 .toolbar {
@@ -307,6 +308,19 @@ struct DetailScreen: View {
 }
 
 
+// Measure the entire scroll content, not an individual lazily loaded ticket.
+private struct DrawerScrollTop: View, PreferenceKey {
+    static let defaultValue = true
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value && nextValue() }
+
+    var body: some View {
+        GeometryReader { geometry in
+            Color.clear.preference(key: Self.self,
+                value: geometry.frame(in: .named("mapDrawerViewport")).minY >= -0.5)
+        }
+    }
+}
+
 // Only the map uses this drawer. The log and insights keep their native sheets.
 struct MapRouteDrawer: View {
     let item: FlightNavigation.Sheet
@@ -317,6 +331,8 @@ struct MapRouteDrawer: View {
     @Environment(\.accessibilityReduceTransparency) private var reducedTransparency
     @State private var expanded = false
     @State private var dragY: CGFloat = 0
+    @State private var atTop = true
+    @State private var pull = DrawerPull()
     @State private var selectedFlight: String?
     @State private var editingFlight: Flight?
 
@@ -358,9 +374,10 @@ struct MapRouteDrawer: View {
                 .highPriorityGesture(drag)
                 entry
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    // A recognized drag must cancel the button press beneath it.
-                    // Once expanded, only the content handles scrolling and taps.
+                    .coordinateSpace(name: "mapDrawerViewport")
+                    .onPreferenceChange(DrawerScrollTop.self) { atTop = $0 }
                     .highPriorityGesture(drag, including: expanded ? .subviews : .all)
+                    .simultaneousGesture(pullFromTop(travel: metrics.travel), including: expanded ? .all : .subviews)
             }
             .padding(.bottom, bottom)
             .frame(width: compactWidth + (width - compactWidth) * metrics.progress, height: metrics.height, alignment: .top)
@@ -427,9 +444,24 @@ struct MapRouteDrawer: View {
                         }
                     }
                 }.page().padding(.vertical, 12)
+                    .background { DrawerScrollTop() }
             }
             .scrollDisabled(!expanded)
         }
+    }
+
+    private func pullFromTop(travel: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 9, coordinateSpace: .global)
+            .onChanged { value in
+                guard expanded else { return }
+                pull.update(value.translation, atTop: atTop)
+                dragY = min(travel, pull.distance)
+            }
+            .onEnded { value in
+                defer { pull = DrawerPull() }
+                guard expanded, dragY > 0 else { return }
+                settle(!atTop || !pull.shouldCollapse(predictedY: value.predictedEndTranslation.height))
+            }
     }
 
     private func drawerDrag(travel: CGFloat) -> some Gesture {
@@ -464,6 +496,25 @@ struct MapRouteDrawer: View {
     }
 }
 
+
+private struct DrawerPull {
+    private var consumed: CGFloat = 0
+    private(set) var distance: CGFloat = 0
+
+    mutating func update(_ translation: CGSize, atTop: Bool) {
+        let y = translation.height
+        // Only count the part of this swipe after the content reached the top.
+        if !atTop || abs(translation.width) > abs(y) {
+            consumed = y
+        }
+        consumed = min(consumed, y)
+        distance = y - consumed
+    }
+
+    func shouldCollapse(predictedY: CGFloat) -> Bool {
+        distance >= 64 || (distance >= 24 && predictedY - consumed >= 120)
+    }
+}
 
 private struct MapRouteDrawerMetrics {
     let top: CGFloat

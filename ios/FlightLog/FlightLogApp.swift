@@ -104,7 +104,7 @@ struct FlightHome: View {
         }
         // Keep tabs on the bottom on iPad, without changing the page's own size class.
         .environment(\.horizontalSizeClass, .compact)
-        .environment(\.colorScheme, navigation.tab == .map && theme != .streets ? .dark : scheme)
+        .environment(\.colorScheme, navigation.tab == .map && theme != .streets && theme != .globe ? .dark : scheme)
         .overlay(alignment: .top) {
             if let notice = store.notice, navigation.sheet == nil {
                 HStack(spacing: 12) {
