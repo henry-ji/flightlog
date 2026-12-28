@@ -1,5 +1,23 @@
 import Foundation
 
+/// Localize only interface strings. Insert values in a single pass so braces in user data stay literal.
+func L(_ key: String, _ arguments: String...) -> String {
+    let fallback = Bundle.main.localizedString(forKey: key, value: key, table: nil)
+    let template = arguments.first == "1"
+        ? Bundle.main.localizedString(forKey: key + ".one", value: fallback, table: nil)
+        : fallback
+    guard !arguments.isEmpty else { return template }
+    var output = ""
+    var rest = template[...]
+    while let start = rest.firstIndex(of: "{"), let end = rest[start...].firstIndex(of: "}"),
+          let index = Int(rest[rest.index(after: start)..<end]), arguments.indices.contains(index) {
+        output += rest[..<start] + arguments[index]
+        rest = rest[rest.index(after: end)...]
+    }
+    return output + rest
+}
+
+
 struct FlightError: LocalizedError {
     let errorDescription: String?
     init(_ message: String) { errorDescription = message }
@@ -42,12 +60,12 @@ enum Clock {
     static func duration(_ minutes: Int) -> String {
         guard minutes > 0 else { return "—" }
         let hours = minutes / 60, rest = minutes % 60
-        return (hours > 0 ? "\(hours)小时" : "") + (rest > 0 ? "\(rest)分" : "")
+        return (hours > 0 ? L("{0}小时", "\(hours)") : "") + (rest > 0 ? L("{0}分", "\(rest)") : "")
     }
 
     static func delay(_ minutes: Int) -> String {
-        if minutes == 0 { return "准点" }
-        return (minutes > 0 ? "晚 " : "早 ") + duration(abs(minutes))
+        if minutes == 0 { return L("准点") }
+        return (minutes > 0 ? L("晚 ") : L("早 ")) + duration(abs(minutes))
     }
 }
 
@@ -58,13 +76,13 @@ enum AirportZone: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let value = try decoder.singleValueContainer()
         if let offset = try? value.decode(Double.self) {
-            guard (-18...18).contains(offset) else { throw FlightError("机场时差超出范围") }
+            guard (-18...18).contains(offset) else { throw FlightError(L("机场时差超出范围")) }
             self = .hours(offset)
         } else {
             let id = try value.decode(String.self)
             if let offset = Double(id), (-18...18).contains(offset) { self = .hours(offset) }
             else if TimeZone(identifier: id) != nil { self = .name(id) }
-            else { throw FlightError("无法识别时区 \(id)") }
+            else { throw FlightError(L("无法识别时区 {0}", "\(id)")) }
         }
     }
 
@@ -97,12 +115,13 @@ struct Airport: Codable, Equatable, Identifiable {
     var tz: AirportZone
     var custom: Bool?
     var id: String { code }
+    var displayCountry: String { custom == true ? country : L(country) }
     var place: String { city.or(name) }
 
     func validate() throws {
         guard !name.trimmed.isEmpty, code.matches("^[A-Z0-9]{2,4}$"),
               (-90...90).contains(lat), (-180...180).contains(lon) else {
-            throw FlightError("请检查机场 \(code) 的名称、代码和经纬度")
+            throw FlightError(L("请检查机场 {0} 的名称、代码和经纬度", "\(code)"))
         }
     }
 
@@ -123,7 +142,7 @@ struct Airline: Codable, Equatable {
     static func fallback(_ code: String, name: String) -> Airline {
         let palette = ["#38e1ff","#ff5d6c","#3ddc97","#ffb454","#ff6fb5","#8b9dff","#5eead4","#fbbf24"]
         let hash = (code + name).utf16.reduce(UInt32(0)) { $0 &* 31 &+ UInt32($1) }
-        let label = name.or(code).or("未知航司")
+        let label = name.or(code).or(L("未知航司"))
         return Airline(name: label, short: label, color: palette[Int(hash) % palette.count])
     }
 }
@@ -141,7 +160,7 @@ struct Catalog: Codable, Equatable {
     func matchingAirports(_ query: String) -> [Airport] {
         let q = query.trimmed.uppercased()
         return airports.values.filter {
-            q.isEmpty || [$0.code, $0.name, $0.city, $0.country].contains { $0.uppercased().contains(q) }
+            q.isEmpty || [$0.code, $0.name, $0.city, $0.country, $0.displayCountry].contains { $0.uppercased().contains(q) }
         }.sorted {
             let a = $0.code.hasPrefix(q), b = $1.code.hasPrefix(q)
             return a != b ? a : $0.code < $1.code
@@ -203,14 +222,14 @@ struct Flight: Identifiable, Equatable, Codable {
 
     func validate(in catalog: Catalog) throws {
         guard !num.trimmed.isEmpty, airline.matches("^[A-Z0-9]{2}$") else {
-            throw FlightError("请填写航班号并选择航空公司")
+            throw FlightError(L("请填写航班号并选择航空公司"))
         }
         guard dep != arr, let start = catalog.airports[dep], let end = catalog.airports[arr] else {
-            throw FlightError("请选择两个不同的机场，或先收录缺少的机场")
+            throw FlightError(L("请选择两个不同的机场，或先收录缺少的机场"))
         }
         guard Clock.date(date, depTime, in: start.tz.timeZone) != nil,
               Clock.date(date, arrTime, in: end.tz.timeZone) != nil else {
-            throw FlightError("请检查日期和计划起降时间")
+            throw FlightError(L("请检查日期和计划起降时间"))
         }
     }
 

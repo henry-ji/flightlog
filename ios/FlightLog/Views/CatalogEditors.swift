@@ -13,27 +13,27 @@ struct AirportChooser: View {
         List {
             let code = selection?.wrappedValue ?? ""
             if !code.isEmpty && store.catalog.airports[code] == nil {
-                Button { add(code) } label: { Label("收录 \(code)", systemImage: "plus.circle.fill") }
+                Button { add(code) } label: { Label(L("收录 {0}", "\(code)"), systemImage: "plus.circle.fill") }
             }
             if query.isEmpty, !store.stats.airports.isEmpty {
-                Section("常用") {
+                Section(L("常用")) {
                     ForEach(store.stats.airports.prefix(5)) { group in
                         if let ap = store.catalog.airports[group.id] { row(ap) }
                     }
                 }
             }
-            Section("机场库") {
+            Section(L("机场库")) {
                 ForEach(store.catalog.matchingAirports(query)) { ap in row(ap) }
-                Button { add(query.compactCode) } label: { Label("添加机场", systemImage: "plus.circle") }
+                Button { add(query.compactCode) } label: { Label(L("添加机场"), systemImage: "plus.circle") }
             }
         }
         .sheetSurface()
-        .navigationTitle(selection == nil ? "机场库" : "选择机场")
+        .navigationTitle(selection == nil ? L("机场库") : L("选择机场"))
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "三字码、城市、国家或地区")
+        .searchable(text: $query, prompt: L("三字码、城市、国家或地区"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { add(query.compactCode) } label: { Label("添加机场", systemImage: "plus") }
+                Button { add(query.compactCode) } label: { Label(L("添加机场"), systemImage: "plus") }
             }
         }
         .sheet(item: $edit, onDismiss: {
@@ -62,7 +62,7 @@ struct AirportChooser: View {
                         .frame(width: 50, height: 36).background(Color.sky.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(ap.name).foregroundStyle(.primary)
-                        Text([ap.city, ap.country].filter { !$0.isEmpty }.joined(separator: " · "))
+                        Text([ap.city, ap.displayCountry].filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -70,7 +70,7 @@ struct AirportChooser: View {
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
             if store.book.customAirports[ap.code] != nil {
-                Button { edit = ap } label: { Label("编辑", systemImage: "pencil").labelStyle(.iconOnly) }.buttonStyle(.borderless)
+                Button { edit = ap } label: { Label(L("编辑"), systemImage: "pencil").labelStyle(.iconOnly) }.buttonStyle(.borderless)
             }
         }
     }
@@ -105,27 +105,27 @@ private struct AirportEditor: View {
     var body: some View {
         Form {
             Section {
-                TextField("机场三字码", text: $item.code).inputCode().disabled(editing)
+                TextField(L("机场三字码"), text: $item.code).inputCode().disabled(editing)
                 if !store.vfKey.isEmpty {
-                    Button(busy ? "正在查找…" : "从飞常准填写机场信息") { Task { await lookup() } }
+                    Button(busy ? L("正在查找…") : L("从飞常准填写机场信息")) { Task { await lookup() } }
                         .disabled(busy || item.code.compactCode.count != 3)
                 }
-                TextField("机场名称", text: $item.name)
-                TextField("城市", text: $item.city)
-                TextField("国家或地区", text: $item.country)
-            } header: { SectionLabel(label: "机场资料", symbol: "airplane.circle") }
+                TextField(L("机场名称"), text: $item.name)
+                TextField(L("城市"), text: $item.city)
+                TextField(L("国家或地区"), text: $item.country)
+            } header: { SectionLabel(label: L("机场资料"), symbol: "airplane.circle") }
             Section {
-                TextField("纬度，北纬为正", text: $lat).keyboardType(.numbersAndPunctuation)
-                TextField("经度，东经为正", text: $lon).keyboardType(.numbersAndPunctuation)
-                TextField("时区，例如 8 或 Asia/Shanghai", text: $zone).textInputAutocapitalization(.never).autocorrectionDisabled()
-            } header: { SectionLabel(label: "坐标与时区", symbol: "location") }
-            footer: { Text("建议填写时区名称，以便计算夏令时。也可以填写相对 UTC 的小时数，支持负数和小数。") }
+                TextField(L("纬度，北纬为正"), text: $lat).keyboardType(.numbersAndPunctuation)
+                TextField(L("经度，东经为正"), text: $lon).keyboardType(.numbersAndPunctuation)
+                TextField(L("时区，例如 8 或 Asia/Shanghai"), text: $zone).textInputAutocapitalization(.never).autocorrectionDisabled()
+            } header: { SectionLabel(label: L("坐标与时区"), symbol: "location") }
+            footer: { Text(L("建议填写时区名称，以便计算夏令时。也可以填写相对 UTC 的小时数，支持负数和小数。")) }
         }
         .sheetSurface()
-        .navigationTitle(editing ? "编辑机场" : "添加机场").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(editing ? L("编辑机场") : L("添加机场")).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { CloseSheet() }
-            ToolbarItem(placement: .confirmationAction) { Button("保存", action: save).disabled(busy) }
+            ToolbarItem(placement: .confirmationAction) { Button(L("保存"), action: save).disabled(busy) }
         }
         .trouble($error)
     }
@@ -147,9 +147,9 @@ private struct AirportEditor: View {
     private func save() {
         do {
             let code = item.code.compactCode
-            guard editing || store.catalog.airports[code] == nil else { throw FlightError("此机场已收录") }
-            guard code.matches("^[A-Z]{3}$") || editing else { throw FlightError("请填写机场三字码") }
-            guard let y = Double(lat.trimmed), let x = Double(lon.trimmed) else { throw FlightError("请填写经纬度") }
+            guard editing || store.catalog.airports[code] == nil else { throw FlightError(L("此机场已收录")) }
+            guard code.matches("^[A-Z]{3}$") || editing else { throw FlightError(L("请填写机场三字码")) }
+            guard let y = Double(lat.trimmed), let x = Double(lon.trimmed) else { throw FlightError(L("请填写经纬度")) }
             var entry = item
             entry.code = code
             entry.name = item.name.trimmed
@@ -157,7 +157,7 @@ private struct AirportEditor: View {
             entry.lon = x
             if let offset = Double(zone.trimmed), (-14...14).contains(offset) { entry.tz = .hours(offset) }
             else if TimeZone(identifier: zone.trimmed) != nil { entry.tz = .name(zone.trimmed) }
-            else { throw FlightError("请检查时区") }
+            else { throw FlightError(L("请检查时区")) }
             entry.custom = true
             try entry.validate()
             var next = store.book
@@ -194,18 +194,18 @@ struct CarrierChooser: View {
     var body: some View {
         List {
             if search.isEmpty && !store.stats.airlines.isEmpty {
-                Section("常乘航司") { ForEach(store.stats.airlines.prefix(5)) { group in row(group.id) } }
+                Section(L("常乘航司")) { ForEach(store.stats.airlines.prefix(5)) { group in row(group.id) } }
             }
-            Section("全部航司") {
+            Section(L("全部航司")) {
                 ForEach(results, id: \.self) { code in row(code) }
-                Button { add() } label: { Label("添加航空公司", systemImage: "plus.circle") }
+                Button { add() } label: { Label(L("添加航空公司"), systemImage: "plus.circle") }
             }
         }
         .sheetSurface()
-        .navigationTitle(selection == nil ? "航司与配色" : "选择航空公司").navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $search, prompt: "航司名称、简称或二字码")
+        .navigationTitle(selection == nil ? L("航司与配色") : L("选择航空公司")).navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $search, prompt: L("航司名称、简称或二字码"))
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { Button { add() } label: { Label("添加航司", systemImage: "plus") } }
+            ToolbarItem(placement: .primaryAction) { Button { add() } label: { Label(L("添加航司"), systemImage: "plus") } }
         }
         .sheet(item: $edit, onDismiss: {
             if let picked, let selection { selection.wrappedValue = picked; dismiss() }
@@ -276,31 +276,31 @@ struct CarrierEditor: View {
                     Text(key.compactCode.or("··")).font(.title2.bold())
                 }.padding(.vertical, 14)
             }.listRowBackground(Color.deck)
-            Section("航空公司") {
-                TextField("二字码，例如 3U", text: $key).inputCode().disabled(!code.isEmpty && code.matches("^[A-Z0-9]{2}$"))
-                TextField("航司全称", text: $name).disabled(builtin)
-                TextField("简称", text: $short).disabled(builtin)
+            Section(L("航空公司")) {
+                TextField(L("二字码，例如 3U"), text: $key).inputCode().disabled(!code.isEmpty && code.matches("^[A-Z0-9]{2}$"))
+                TextField(L("航司全称"), text: $name).disabled(builtin)
+                TextField(L("简称"), text: $short).disabled(builtin)
                 if !builtin {
-                    Button(fetching ? "正在加载…" : "获取航司标志") { Task { await fetchLogo() } }
+                    Button(fetching ? L("正在加载…") : L("获取航司标志")) { Task { await fetchLogo() } }
                         .disabled(fetching || !key.compactCode.matches("^[A-Z0-9]{2}$"))
                     if logo == nil && store.book.customAirlines[code] == nil {
-                        Toggle("保存时从 Kiwi 获取标志", isOn: $downloadLogo)
+                        Toggle(L("保存时从 Kiwi 获取标志"), isOn: $downloadLogo)
                     }
                 }
             }
             Section {
-                ColorPicker("主色", selection: $primary, supportsOpacity: false)
-                Toggle("双配色", isOn: $dual.animation(reduced ? nil : .easeInOut(duration: 0.22)))
-                if dual { ColorPicker("辅助色", selection: $secondary, supportsOpacity: false) }
-                if !code.isEmpty { Button("恢复默认颜色") { reset() } }
-            } header: { SectionLabel(label: "航线颜色", symbol: "paintpalette") }
-            footer: { Text("保存后，地图、日志和统计会一起更新。") }
+                ColorPicker(L("主色"), selection: $primary, supportsOpacity: false)
+                Toggle(L("双配色"), isOn: $dual.animation(reduced ? nil : .easeInOut(duration: 0.22)))
+                if dual { ColorPicker(L("辅助色"), selection: $secondary, supportsOpacity: false) }
+                if !code.isEmpty { Button(L("恢复默认颜色")) { reset() } }
+            } header: { SectionLabel(label: L("航线颜色"), symbol: "paintpalette") }
+            footer: { Text(L("保存后，地图、日志和统计会一起更新。")) }
         }
         .sheetSurface()
-        .navigationTitle(code.isEmpty ? "添加航司" : "航司资料").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(code.isEmpty ? L("添加航司") : L("航司资料")).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if standalone { ToolbarItem(placement: .cancellationAction) { CloseSheet() } }
-            ToolbarItem(placement: .confirmationAction) { Button("保存", action: save).disabled(fetching) }
+            ToolbarItem(placement: .confirmationAction) { Button(L("保存"), action: save).disabled(fetching) }
         }
         .trouble($error)
         .onAppear {
@@ -337,8 +337,8 @@ struct CarrierEditor: View {
     private func save() {
         do {
             let id = key.compactCode
-            guard id.matches("^[A-Z0-9]{2}$"), !name.trimmed.isEmpty else { throw FlightError("请填写二字码和航司名称") }
-            guard id == code || store.catalog.airlines[id] == nil else { throw FlightError("该二字码已收录") }
+            guard id.matches("^[A-Z0-9]{2}$"), !name.trimmed.isEmpty else { throw FlightError(L("请填写二字码和航司名称")) }
+            guard id == code || store.catalog.airlines[id] == nil else { throw FlightError(L("该二字码已收录")) }
             var next = store.book
             if !builtin {
                 let original = next.customAirlines[code]

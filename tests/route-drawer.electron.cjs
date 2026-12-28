@@ -64,6 +64,18 @@ async function exercise() {
   logFilters.q = $("log-search").value = "unrelated";
   const pin = offlineGlobe.visibleAirports.find(p => p.item.code === "PEK");
   offlineGlobe.options.select(pin);
+  const snapshot = JSON.stringify(state);
+  // A preference update in another tab keeps the drawer open. Clicking outside closes it.
+  const pick = newValue => window.dispatchEvent(new StorageEvent("storage", {key: languageKey, newValue}));
+  $("set-apikey").value = "draft";
+  logFilters.airline = "中国国际航空";
+  pick("en");
+  if (logFilters.airline !== "Air China" || !$("drawer-content").textContent.includes("Departures: 2") ||
+      !$("drawer-content").textContent.includes("Air China")) throw Error("English map drawer");
+  pick("zh-Hans");
+  if (logFilters.airline !== "中国国际航空" || $("set-apikey").value !== "draft" ||
+      JSON.stringify(state) !== snapshot) throw Error("Language switch changed user data");
+  logFilters.airline = $("set-apikey").value = "";
   const ticket = document.querySelector(".route-ticket");
   if (!ticket.querySelector(".rt-foot").textContent.includes("B-1234 · A320") ||
       !ticket.querySelector(".rt-arc").textContent.includes("2h15m · ") ||
@@ -122,9 +134,29 @@ app.whenReady().then(async () => {
   session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] },
     (_, done) => done({ cancel: true }));
   const win = new BrowserWindow({ show: false, width: 1280, height: 800, webPreferences: {
+    additionalArguments: ["--flightlog-language=fr-FR"],
     preload: path.join(root, "electron/preload.js"), sandbox: true, contextIsolation: true, backgroundThrottling: false
   } });
   await win.loadFile(path.join(root, "index.html"));
+  const run = code => win.webContents.executeJavaScript(code);
+  const selectLanguage = choice => run(`document.querySelector('input[name="language"][value="${choice}"]').click()`);
+  const currentLanguage = () => run('[document.documentElement.lang, languagePicker.querySelector(":checked").value]');
+  assert.deepEqual(await currentLanguage(), ["en", "auto"]);
+  assert.equal(await run('resolveLanguage("auto", "zh-CN")'), "zh-Hans");
+  assert.equal(await run('resolveLanguage("auto", "en-GB")'), "en");
+  assert.equal(await run('getAirports().PEK.city'), "Beijing Capital");
+  assert.equal(await run('airlineInfo("CA").name'), "Air China");
+  assert.equal(await run('$("f-cabin").options[0].text'), "Economy");
+  assert.equal(await run('$("f-cabin").options[0].value'), "经济舱");
+  assert.equal(await run('document.querySelector(".hud-lab").textContent'), "Flights");
+  await selectLanguage("zh-Hans");
+  assert.deepEqual(await currentLanguage(), ["zh-Hans", "zh-Hans"]);
+  assert.equal(await run('document.querySelector(".hud-lab").textContent'), "段航程");
+  await win.loadFile(path.join(root, "index.html"));
+  assert.deepEqual(await currentLanguage(), ["zh-Hans", "zh-Hans"]);
+  await selectLanguage("auto");
+  assert.deepEqual(await currentLanguage(), ["en", "auto"]);
+  await selectLanguage("zh-Hans");
   const result = await win.webContents.executeJavaScript("(" + exercise.toString() + ")()");
   assert.deepEqual(result.globeStyles, result.streetStyles);
   assert.deepEqual(result.airport, ["map", ["other", "back", "out"], "3 段航班 · 出发 2 段 · 到达 1 段"]);
@@ -138,7 +170,6 @@ app.whenReady().then(async () => {
   assert.deepEqual(result.afterSync, ["out"]);
   assert.deepEqual(result.log, ["log", "out", false]);
   assert.deepEqual(result.logStyle, result.mapStyle);
-  const run = code => win.webContents.executeJavaScript(code);
   for (const base of ["globe", "dark"]) {
     await run(`switchView("map"); setBasemap("${base}"); openMapDrawer("PEK");`);
     const position = base === "globe" ? "offlineGlobe.getCamera()" : "map.getCenter()";

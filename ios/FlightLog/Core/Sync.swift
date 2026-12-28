@@ -10,7 +10,7 @@ struct Response {
 
     func object() throws -> JSONObject {
         guard let obj = try JSONSerialization.jsonObject(with: data) as? JSONObject else {
-            throw FlightError("服务返回的内容格式不正确")
+            throw FlightError(L("服务返回的内容格式不正确"))
         }
         return obj
     }
@@ -33,7 +33,7 @@ final class Network: NSObject, Transport, URLSessionTaskDelegate {
     func send(_ request: URLRequest) async throws -> Response {
         try Task.checkCancellation()
         let (bytes, response) = try await session.data(for: request, delegate: self)
-        guard let http = response as? HTTPURLResponse else { throw FlightError("网络响应异常") }
+        guard let http = response as? HTTPURLResponse else { throw FlightError(L("网络响应异常")) }
         var headers: [String: String] = [:]
         for (key, value) in http.allHeaderFields { headers[String(describing: key).lowercased()] = String(describing: value) }
         return Response(data: bytes, status: http.statusCode, headers: headers)
@@ -93,8 +93,8 @@ struct GitHub {
     private enum UploadError: Error { case conflict }
 
     private func send(_ path: String, method: String = "GET", body: JSONObject? = nil) async throws -> Response {
-        guard !token.isEmpty else { throw FlightError("请填写 GitHub 访问令牌") }
-        guard let url = URL(string: "https://api.github.com/" + path) else { throw FlightError("仓库路径无效") }
+        guard !token.isEmpty else { throw FlightError(L("请填写 GitHub 访问令牌")) }
+        guard let url = URL(string: "https://api.github.com/" + path) else { throw FlightError(L("仓库路径无效")) }
         var request = URLRequest(url: url, timeoutInterval: 25)
         request.httpMethod = method
         request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
@@ -105,13 +105,13 @@ struct GitHub {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         let response = try await transport.send(request)
-        if [401, 403].contains(response.status) { throw FlightError("请检查 GitHub 令牌和仓库读写权限") }
+        if [401, 403].contains(response.status) { throw FlightError(L("请检查 GitHub 令牌和仓库读写权限")) }
         return response
     }
 
     private func validate(_ path: String) throws {
         guard path.matches("^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$"), !path.hasSuffix("/."), !path.hasSuffix("/..") else {
-            throw FlightError("仓库请使用 用户名/仓库名 格式")
+            throw FlightError(L("仓库请使用 用户名/仓库名 格式"))
         }
     }
 
@@ -119,16 +119,16 @@ struct GitHub {
         try validate(path)
         let response = try await send("repos/" + path)
         if response.status == 404 { return false }
-        guard response.success else { throw FlightError("无法访问仓库（\(response.status)）") }
+        guard response.success else { throw FlightError(L("无法访问仓库（{0}）", "\(response.status)")) }
         guard try response.object()["private"] as? Bool == true else {
-            throw FlightError("航班记录只能同步到私有仓库，请检查仓库可见性")
+            throw FlightError(L("航班记录只能同步到私有仓库，请检查仓库可见性"))
         }
         return true
     }
 
     func connect() async throws -> (owner: String, repo: String, exists: Bool) {
         let user = try await send("user")
-        guard user.success, let login = try user.object()["login"] as? String else { throw FlightError("无法读取 GitHub 用户信息") }
+        guard user.success, let login = try user.object()["login"] as? String else { throw FlightError(L("无法读取 GitHub 用户信息")) }
         let path = repo.or(login + "/flightlog-data")
         return (login, path, try await verify(path))
     }
@@ -136,33 +136,33 @@ struct GitHub {
     func create(for owner: String) async throws {
         try validate(repo)
         guard repo.lowercased().hasPrefix(owner.lowercased() + "/") else {
-            throw FlightError("请使用自己账号下的仓库名")
+            throw FlightError(L("请使用自己账号下的仓库名"))
         }
         let result = try await send("user/repos", method: "POST", body: [
-            "name": String(repo.split(separator: "/")[1]), "private": true, "description": "FlightLog 跨设备同步数据"
+            "name": String(repo.split(separator: "/")[1]), "private": true, "description": L("FlightLog 跨设备同步数据")
         ])
-        guard result.success else { throw FlightError("创建失败，请确认权限和仓库名称（\(result.status)）") }
+        guard result.success else { throw FlightError(L("创建失败，请确认权限和仓库名称（{0}）", "\(result.status)")) }
     }
 
     private func get<T: Decodable>(_ name: String, as: T.Type) async throws -> (value: T, sha: String)? {
         let path = "repos/\(repo)/contents/\(name)"
         let result = try await send(path)
         if result.status == 404 { return nil }
-        guard result.success else { throw FlightError("读取 \(name) 失败（\(result.status)）") }
+        guard result.success else { throw FlightError(L("读取 {0} 失败（{1}）", "\(name)", "\(result.status)")) }
         let obj = try result.object()
-        guard let sha = obj["sha"] as? String else { throw FlightError("仓库缺少文件版本信息") }
+        guard let sha = obj["sha"] as? String else { throw FlightError(L("仓库缺少文件版本信息")) }
         let data: Data
         if obj["encoding"] as? String == "none" {
             let raw = try await send("repos/\(repo)/git/blobs/\(sha)")
             guard raw.success, let base64 = try raw.object()["content"] as? String,
                   let decoded = Data(base64Encoded: base64, options: .ignoreUnknownCharacters) else {
-                throw FlightError("仓库文件过大或无法读取")
+                throw FlightError(L("仓库文件过大或无法读取"))
             }
             data = decoded
         } else {
             guard let base64 = obj["content"] as? String,
                   let decoded = Data(base64Encoded: base64, options: .ignoreUnknownCharacters) else {
-                throw FlightError("仓库文件无法解码")
+                throw FlightError(L("仓库文件无法解码"))
             }
             data = decoded
         }
@@ -177,11 +177,11 @@ struct GitHub {
         body["sha"] = sha
         let result = try await send("repos/\(repo)/contents/\(name)", method: "PUT", body: body)
         if [409, 422].contains(result.status) { throw UploadError.conflict }
-        if !result.success { throw FlightError("写入 \(name) 失败（\(result.status)）") }
+        if !result.success { throw FlightError(L("写入 {0} 失败（{1}）", "\(name)", "\(result.status)")) }
     }
 
     func synchronize(_ local: FlightBook, settings: SharedSettings) async throws -> CloudResult {
-        guard try await verify(repo) else { throw FlightError("仓库不可见，请检查权限或创建私有仓库") }
+        guard try await verify(repo) else { throw FlightError(L("仓库不可见，请检查权限或创建私有仓库")) }
         for _ in 0..<3 {
             try Task.checkCancellation()
             async let remoteData = get("flightlog.json", as: FlightBook.self)
@@ -200,6 +200,6 @@ struct GitHub {
                 return CloudResult(book: merged, settings: next)
             } catch UploadError.conflict { continue }
         }
-        throw FlightError("仓库仍在更新，已保留本机记录，稍后重试")
+        throw FlightError(L("仓库仍在更新，已保留本机记录，稍后重试"))
     }
 }

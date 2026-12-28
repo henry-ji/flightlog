@@ -30,11 +30,11 @@ struct FlightBook: Codable, Equatable {
                   f.date.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"), Clock.date(f.date, in: .gmt) != nil,
                   (0...100000).contains(f.distanceKm), (0...10080).contains(f.durationMin),
                   [f.arrDelayMin, f.depDelayMin, f.actualDurationMin].compactMap({ $0 }).allSatisfy({ (-10080...10080).contains($0) })
-            else { throw FlightError("航段 \(f.num) 缺少有效的日期、机场或飞行数据") }
-            guard keys.insert(f.id).inserted else { throw FlightError("文件含重复的航段 ID，请检查 \(f.num)") }
+            else { throw FlightError(L("航段 {0} 缺少有效的日期、机场或飞行数据", "\(f.num)")) }
+            guard keys.insert(f.id).inserted else { throw FlightError(L("文件含重复的航段 ID，请检查 {0}", "\(f.num)")) }
         }
         for (code, airport) in customAirports {
-            guard code == airport.code else { throw FlightError("机场代码不匹配 \(code)") }
+            guard code == airport.code else { throw FlightError(L("机场代码不匹配 {0}", "\(code)")) }
             try airport.validate()
         }
     }
@@ -125,7 +125,7 @@ struct FlightBook: Codable, Equatable {
     }
 
     func importing(_ data: Data) throws -> FlightBook {
-        guard data.count <= 32 * 1024 * 1024 else { throw FlightError("文件超过 32 MB") }
+        guard data.count <= 32 * 1024 * 1024 else { throw FlightError(L("文件超过 32 MB")) }
         let raw = try JSONSerialization.jsonObject(with: data)
         var next: FlightBook
         if raw is [Any] {
@@ -140,7 +140,7 @@ struct FlightBook: Codable, Equatable {
                 if obj["airlineColors2"] == nil { next.airlineColors2 = airlineColors2 }
             }
         }
-        guard !next.flights.isEmpty else { throw FlightError("备份中没有航段") }
+        guard !next.flights.isEmpty else { throw FlightError(L("备份中没有航段")) }
         try next.validate()
         return next
     }

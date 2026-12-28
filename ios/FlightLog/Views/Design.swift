@@ -98,8 +98,8 @@ extension View {
     func page() -> some View { frame(maxWidth: 780).padding(.horizontal, 16).frame(maxWidth: .infinity) }
 
     func trouble(_ message: Binding<String?>) -> some View {
-        alert("未能完成操作", isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })) {
-            Button("知道了") { message.wrappedValue = nil }
+        alert(L("未能完成操作"), isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })) {
+            Button(L("知道了")) { message.wrappedValue = nil }
         } message: { Text(message.wrappedValue ?? "") }
     }
 
@@ -285,7 +285,7 @@ struct Itinerary: View {
     private func airport(_ code: String, left: Bool) -> some View {
         VStack(alignment: left ? .leading : .trailing, spacing: 3) {
             Text(code.or("···")).font(.system(.title, design: .rounded, weight: .bold))
-            Text(catalog.airports[code]?.place ?? (left ? "出发机场" : "到达机场"))
+            Text(catalog.airports[code]?.place ?? (left ? L("出发机场") : L("到达机场")))
                 .font(.subheadline).foregroundStyle(.secondary)
         }.lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity, alignment: left ? .leading : .trailing)
     }
@@ -325,7 +325,7 @@ struct SectionLabel: View {
 struct CloseSheet: View {
     @Environment(\.dismiss) var dismiss
     var body: some View {
-        Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("关闭")
+        Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel(L("关闭"))
     }
 }
 

@@ -16,9 +16,9 @@ struct FlightQuery: Equatable {
             if words.isEmpty { return true }
             let carrier = catalog.carrier(f)
             var values = [f.num, f.date, f.airline, carrier.name, carrier.short, f.dep, f.arr,
-                          f.aircraft, f.reg, f.note, f.cabin, f.seat]
+                          f.aircraft, f.reg, f.note, L(f.cabin), f.seat]
             for code in [f.dep, f.arr] {
-                if let airport = catalog.airports[code] { values += [airport.name, airport.city, airport.country] }
+                if let airport = catalog.airports[code] { values += [airport.name, airport.city, airport.displayCountry] }
             }
             let text = values.joined(separator: " ").lowercased()
             return words.allSatisfy { text.contains($0) }
@@ -62,9 +62,9 @@ struct Insights {
     var meanDelay: Int? { delays.isEmpty ? nil : Int((Double(delays.reduce(0, +)) / Double(delays.count)).rounded()) }
 
     init(_ flights: [Flight], in catalog: Catalog, monthly: Bool = false) {
-        all = FlightGroup("全部", flights: flights)
+        all = FlightGroup(L("全部"), flights: flights)
         airlines = FlightGroup.ranked(flights, by: \.airline)
-        models = FlightGroup.ranked(flights) { $0.aircraft.or("未知机型") }
+        models = FlightGroup.ranked(flights) { $0.aircraft.or(L("未知机型")) }
         makers = FlightGroup.ranked(flights) { Aircraft($0.aircraft).maker }
         routes = FlightGroup.ranked(flights, by: \.route)
         periods = FlightGroup.ranked(flights) { monthly ? String($0.date.dropFirst(5).prefix(2)) : $0.year }
@@ -110,17 +110,17 @@ struct Aircraft {
         let boeing = find("7[0-9]{2}")
         let neo = s.matches("NEO|NX|ACF|N$")
         if !airbus.isEmpty || s.matches("^(AIRBUS|空客|A2|A3)") {
-            maker = "空客"
-            family = (["A318", "A319", "A320", "A321", "A32N", "A21N", "A20N"].contains(airbus.or(s)) ? "A320" : airbus.or("其他")) + "系列"
+            maker = L("空客")
+            family = (["A318", "A319", "A320", "A321", "A32N", "A21N", "A20N"].contains(airbus.or(s)) ? "A320" : airbus.or(L("其他"))) + L("系列")
         } else if !boeing.isEmpty || s.matches("^(BOEING|波音|B?7)") {
-            maker = "波音"
-            family = boeing.or("其他") + "系列"
+            maker = L("波音")
+            family = boeing.or(L("其他")) + L("系列")
         } else if s.matches("COMAC|商飞|ARJ21|C919|C909") {
-            maker = "中国商飞"
-            family = s.contains("919") ? "C919 系列" : "C909 系列"
+            maker = L("中国商飞")
+            family = s.contains("919") ? L("C919 系列") : L("C909 系列")
         } else {
-            maker = "其他"
-            family = "其他机型"
+            maker = L("其他")
+            family = L("其他机型")
         }
         if let special = ["ARJ21":"ARJ","C909":"ARJ","A20N":"20N","A21N":"21N",
                           "32N":"20N","32Q":"21N","31N":"19N"][s] {

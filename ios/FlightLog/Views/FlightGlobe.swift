@@ -11,7 +11,7 @@ private struct EarthResources {
         guard let device = MTLCreateSystemDefaultDevice(),
               let url = Bundle.main.url(forResource: "Globe.metal", withExtension: "txt"),
               let land = Bundle.main.url(forResource: "LandMask", withExtension: "png") else {
-            throw FlightError("设备不支持离线地球")
+            throw FlightError(L("设备不支持离线地球"))
         }
         let library = try device.makeLibrary(source: String(contentsOf: url, encoding: .utf8), options: nil)
         let format = MTLRenderPipelineDescriptor()
@@ -60,7 +60,7 @@ private final class EarthSurface: MTKView {
         colorPixelFormat = .bgra8Unorm
         device = resources.pipeline.device
         queue = device?.makeCommandQueue()
-        guard queue != nil else { throw FlightError("无法创建地球渲染队列") }
+        guard queue != nil else { throw FlightError(L("无法创建地球渲染队列")) }
         self.resources = resources
     }
 
@@ -447,10 +447,10 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
     private func updateAccessibility() {
         accessibilityElements = displayedAirports.map { pin in
             let item = UIAccessibilityElement(accessibilityContainer: self)
-            item.accessibilityLabel = "\(pin.code)，\(pin.flights.count) 段航班"
+            item.accessibilityLabel = L("{0}，{1} 段航班", "\(pin.code)", "\(pin.flights.count)")
             item.accessibilityTraits = .button
             item.accessibilityFrameInContainerSpace = CGRect(x: pin.point.x - 22, y: pin.point.y - 22, width: 44, height: 44)
-            item.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "查看航班") { [weak self] _ in
+            item.accessibilityCustomActions = [UIAccessibilityCustomAction(name: L("查看航班")) { [weak self] _ in
                 self?.current?.onSelect(pin.flights, pin.code)
                 return true
             }]
@@ -573,7 +573,7 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
                 if d < distance { distance = d; hit = line }
             }
         }
-        if let hit { current?.onSelect(hit.ink.flights, hit.ink.flights.first?.route ?? "航线") }
+        if let hit { current?.onSelect(hit.ink.flights, hit.ink.flights.first?.route ?? L("航线")) }
     }
 
     @objc private func drag(_ gesture: UIPanGestureRecognizer) {

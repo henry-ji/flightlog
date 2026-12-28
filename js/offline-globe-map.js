@@ -80,7 +80,7 @@
       this.status = document.createElement("div");
       this.status.className = "offline-globe-status lg lg--thin";
       this.status.setAttribute("role", "status");
-      this.status.textContent = "正在加载本地地球…";
+      this.status.textContent = tr("正在加载本地地球…");
       host.replaceChildren(surfaceHost, this.ink, this.tip, this.status);
       this.ctx = this.ink.getContext("2d");
       this.surface = new OfflineGlobeSurface(surfaceHost, {
@@ -94,10 +94,10 @@
       this.surface.ready.then(available => {
         if (this.events.signal.aborted) return;
         this.status.hidden = available !== false;
-        if (available === false) this.status.textContent = "本地地形未能加载，航迹仍可使用；可手动切换底图。";
+        if (available === false) this.status.textContent = tr("本地地形未能加载，航迹仍可使用；可手动切换底图。");
         this.refresh();
       }).catch(() => {
-        if (!this.events.signal.aborted) this.status.textContent = "无法加载本地地球。可从上方切换其他底图。";
+        if (!this.events.signal.aborted) this.status.textContent = tr("无法加载本地地球。可从上方切换其他底图。");
       });
       this.listen();
       this.observer = new ResizeObserver(() => this.resize());

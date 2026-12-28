@@ -17,7 +17,7 @@ enum Vault {
         var raw: CFTypeRef?
         let status = SecItemCopyMatching(request as CFDictionary, &raw)
         if status == errSecItemNotFound { return "" }
-        guard status == errSecSuccess, let bytes = raw as? Data else { throw FlightError("无法读取钥匙串，请解锁设备后重试") }
+        guard status == errSecSuccess, let bytes = raw as? Data else { throw FlightError(L("无法读取钥匙串，请解锁设备后重试")) }
         return String(decoding: bytes, as: UTF8.self)
     }
 
@@ -31,7 +31,7 @@ enum Vault {
             request.merge(changes) { _, new in new }
             status = SecItemAdd(request as CFDictionary, nil)
         }
-        guard status == errSecSuccess else { throw FlightError("密钥未保存，请检查钥匙串访问权限（\(status)）") }
+        guard status == errSecSuccess else { throw FlightError(L("密钥未保存，请检查钥匙串访问权限（{0}）", "\(status)")) }
     }
 }
 
@@ -49,6 +49,7 @@ final class FlightStore: ObservableObject {
     @Published var notice: Notice?
 
     private(set) var base = Catalog()
+    private var localizedBase = Catalog()
     private(set) var catalog = Catalog()
     private(set) var stats = Insights([], in: Catalog())
     let disk: FlightDisk
@@ -77,9 +78,22 @@ final class FlightStore: ObservableObject {
     func load() {
         do {
             guard let url = Bundle.main.url(forResource: "Catalog", withExtension: "json") else {
-                throw FlightError("找不到机场数据库，请重新安装完整版本")
+                throw FlightError(L("找不到机场数据库，请重新安装完整版本"))
             }
             base = try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: url))
+            // Apply translations before merging personal entries. Keep country identifiers stable for statistics.
+            localizedBase.airports = base.airports.mapValues { item in
+                var airport = item
+                airport.name = L(item.name)
+                airport.city = L(item.city)
+                return airport
+            }
+            localizedBase.airlines = base.airlines.mapValues { item in
+                var airline = item
+                airline.name = L(item.name)
+                airline.short = L(item.short)
+                return airline
+            }
             var data = try disk.read("flightlog.json", default: FlightBook())
             data.recalculate(using: base)
             replace(data)
@@ -100,7 +114,7 @@ final class FlightStore: ObservableObject {
             preferences = prefs
             queryLoadError = nil
         } catch {
-            queryLoadError = "无法读取航班查询设置。\(error.localizedDescription)"
+            queryLoadError = L("无法读取航班查询设置。{0}", "\(error.localizedDescription)")
         }
         do {
             var account = try disk.read("local.json", default: CloudConfig())
@@ -109,7 +123,7 @@ final class FlightStore: ObservableObject {
             config = account
             cloudLoadError = nil
         } catch {
-            cloudLoadError = "无法读取同步设置。\(error.localizedDescription)"
+            cloudLoadError = L("无法读取同步设置。{0}", "\(error.localizedDescription)")
         }
         if isActive { schedule(after: 0) }
     }
@@ -121,14 +135,14 @@ final class FlightStore: ObservableObject {
     }
 
     private func replace(_ value: FlightBook) {
-        catalog = value.catalog(base: base)
+        catalog = value.catalog(base: localizedBase)
         stats = Insights(value.flights, in: catalog)
         book = value
         revision += 1
     }
 
     func commit(_ value: FlightBook, synchronize: Bool = true) throws {
-        guard loadError == nil else { throw FlightError("无法写入，请先恢复本机数据") }
+        guard loadError == nil else { throw FlightError(L("无法写入，请先恢复本机数据")) }
         var next = value
         if synchronize { next.stampChanges(from: book) }
         try next.validate()
@@ -140,13 +154,13 @@ final class FlightStore: ObservableObject {
 
     func save(_ input: Flight, editing: Bool, originalStamp: String) throws -> Flight {
         if editing {
-            guard let current = flights.first(where: { $0.id == input.id }) else { throw FlightError("此航段已经被删除") }
-            guard current.updatedAt == originalStamp else { throw FlightError("此航段已在其他设备更新，请重新打开编辑") }
+            guard let current = flights.first(where: { $0.id == input.id }) else { throw FlightError(L("此航段已经被删除")) }
+            guard current.updatedAt == originalStamp else { throw FlightError(L("此航段已在其他设备更新，请重新打开编辑")) }
         }
         var flight = input
         flight.num = input.num.compactCode
         flight.airline = input.airline.compactCode
-        flight.airlineName = catalog.carrier(flight).name
+        flight.airlineName = book.customAirlines[flight.airline]?.name ?? base.carrier(flight).name
         flight.reg = input.reg.trimmed.uppercased()
         flight.seat = input.seat.trimmed.uppercased()
         flight.aircraft = input.aircraft.trimmed
@@ -163,7 +177,7 @@ final class FlightStore: ObservableObject {
         var next = book
         next.remove(flight.id)
         try commit(next)
-        show("已删除 \(flight.num) · \(flight.dep) → \(flight.arr)", undo: flight)
+        show(L("已删除 {0} · {1} → {2}", "\(flight.num)", "\(flight.dep)", "\(flight.arr)"), undo: flight)
     }
 
     func cacheLogo(for code: String) {
@@ -180,11 +194,11 @@ final class FlightStore: ObservableObject {
 
     func undo(_ flight: Flight) {
         do {
-            guard !flights.contains(where: { $0.id == flight.id }) else { throw FlightError("航段已恢复") }
+            guard !flights.contains(where: { $0.id == flight.id }) else { throw FlightError(L("航段已恢复")) }
             var next = book
             next.put(flight)
             try commit(next)
-            show("已恢复 \(flight.num)")
+            show(L("已恢复 {0}", "\(flight.num)"))
         } catch { show(error.localizedDescription) }
     }
 

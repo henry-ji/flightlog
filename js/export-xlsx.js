@@ -21,7 +21,7 @@
       /^[A-Z0-9]{2}$/.test(carrier) ? carrier : "",
       time(f.depTime || f.depTimeAct), time(f.arrTime || f.arrTimeAct),
       upper(f.dep), upper(f.arr), upper(f.stopover), aircraftCode(f.aircraft),
-      upper(f.reg), f.cabin === "商务舱" ? "公务舱" : f.cabin,
+      upper(f.reg), tr(f.cabin === "商务舱" ? "公务舱" : f.cabin),
       upper(f.bookingClass), upper(f.seat), f.price, f.note];
   }
 
@@ -53,14 +53,14 @@
   }
   function escapeText(value) {
     const s = String(value ?? "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "");
-    if (s.length > 32767) throw new Error("单元格内容超过 Excel 的 32767 字符限制");
+    if (s.length > 32767) throw new Error(tr("单元格内容超过 Excel 的 32767 字符限制"));
     return s.replace(/_x([0-9a-f]{4})_/gi, "_x005F_x$1_").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
   function workbook(flights) {
     const ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     const link = (kind, path) => `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/${kind}" Target="${path}"/></Relationships>`;
-    const rows = [headers, ...flights.map(row)].map((values, i) => {
+    const rows = [headers.map(key => tr(key)), ...flights.map(row)].map((values, i) => {
       const cells = values.map((value, j) => {
         if (value == null || value === "") return "";
         const ref = String.fromCharCode(65 + j) + (i + 1);
@@ -72,7 +72,7 @@
     return archive({
       "[Content_Types].xml": `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
       "_rels/.rels": link("officeDocument","xl/workbook.xml"),
-      "xl/workbook.xml": `<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets><sheet name="我的行程" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      "xl/workbook.xml": `<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets><sheet name="${tr("我的行程")}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
       "xl/_rels/workbook.xml.rels": link("worksheet","worksheets/sheet1.xml"),
       "xl/worksheets/sheet1.xml": `<worksheet xmlns="${ns}"><dimension ref="A1:O${flights.length+1}"/><cols><col min="1" max="2" width="14" customWidth="1"/><col min="3" max="3" width="19" customWidth="1"/><col min="4" max="14" width="15" customWidth="1"/><col min="15" max="15" width="45" customWidth="1"/></cols><sheetData>${rows}</sheetData></worksheet>`
     });
@@ -81,9 +81,9 @@
   $("btn-export-xlsx").addEventListener("click", async () => {
     try {
       const flights = state.flights;
-      if (!flights.length) return toast("暂无可导出的航班", "info");
+      if (!flights.length) return toast(tr("暂无可导出的航班"), "info");
       const missing = flights.findIndex(f => !upper(f.dep) || !upper(f.arr));
-      if (missing !== -1) throw new Error(`第 ${missing+1} 条记录缺少出发或到达机场`);
+      if (missing !== -1) throw new Error(tr("第 {0} 条记录缺少出发或到达机场", missing+1));
       const blob = workbook(flights);
       const name = "FlightLog-" + new Date().toISOString().slice(0,10) + ".xlsx";
       if (window.flightlogNative?.exportExcel) {
@@ -100,7 +100,7 @@
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 30000);
       }
-      toast(`已生成 Excel，共 ${flights.length} 段航程`, "success");
-    } catch (error) { toast("Excel 导出失败：" + (error.message || error), "error"); }
+      toast(tr("已生成 Excel，共 {0} 段航程", flights.length), "success");
+    } catch (error) { toast(tr("Excel 导出失败：") + (error.message || error), "error"); }
   });
 })();

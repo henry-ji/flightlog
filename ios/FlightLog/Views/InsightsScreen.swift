@@ -11,7 +11,7 @@ struct InsightsScreen: View {
         NavigationStack {
             ScrollView {
                 if store.flights.isEmpty {
-                    EmptySky(title: "飞行报告等待起飞", subtitle: "记录航班后，在这里查看里程和准点率。", actionTitle: "记录航班") {
+                    EmptySky(title: L("飞行报告等待起飞"), subtitle: L("记录航班后，在这里查看里程和准点率。"), actionTitle: L("记录航班")) {
                         navigation.sheet = .newFlight
                     }.padding(.top, 60)
                 } else {
@@ -19,14 +19,14 @@ struct InsightsScreen: View {
                     let stats = period.map { Insights($0.flights, in: store.catalog, monthly: true) } ?? store.stats
                     VStack(alignment: .leading, spacing: 16) {
                         Menu {
-                            Picker("统计区间", selection: $year) {
-                                Text("全部年份").tag("")
-                                ForEach(store.stats.periods.reversed()) { value in Text(value.id + " 年").tag(value.id) }
+                            Picker(L("统计区间"), selection: $year) {
+                                Text(L("全部年份")).tag("")
+                                ForEach(store.stats.periods.reversed()) { value in Text(value.id + L(" 年")).tag(value.id) }
                             }
                         } label: {
                             HStack {
                                 Image(systemName: "calendar")
-                                Text(year.isEmpty ? "全部年份" : year + " 年")
+                                Text(year.isEmpty ? L("全部年份") : year + L(" 年"))
                                 Image(systemName: "chevron.down").font(.caption.bold())
                             }.font(.subheadline.bold()).padding(.horizontal, 14).frame(minHeight: 42).glass()
                         }
@@ -34,9 +34,9 @@ struct InsightsScreen: View {
                         footprint(stats).liftIn(1)
                         TrendChart(stats: stats, year: year).id(year).liftIn(2)
                         punctuality(stats).liftIn(3)
-                        RankingCard(title: "航空公司", symbol: "airplane", groups: stats.airlines, kind: .airline).liftIn(4)
-                        RankingCard(title: "常用机场", symbol: "mappin.and.ellipse", groups: stats.airports, kind: .airport)
-                        RankingCard(title: "高频航线", symbol: "point.topleft.down.curvedto.point.bottomright.up",
+                        RankingCard(title: L("航空公司"), symbol: "airplane", groups: stats.airlines, kind: .airline).liftIn(4)
+                        RankingCard(title: L("常用机场"), symbol: "mappin.and.ellipse", groups: stats.airports, kind: .airport)
+                        RankingCard(title: L("高频航线"), symbol: "point.topleft.down.curvedto.point.bottomright.up",
                                     groups: stats.routes, kind: .route)
                         fleet(stats)
                         highlights(stats)
@@ -45,7 +45,7 @@ struct InsightsScreen: View {
                 }
             }
             .background(SkyBackground())
-            .navigationTitle("飞行总结")
+            .navigationTitle(L("飞行总结"))
             .toolbar { PageActions() }
             .onChange(of: store.stats.periods.map(\.id)) { if !$0.contains(year) { year = "" } }
         }
@@ -54,20 +54,20 @@ struct InsightsScreen: View {
     func footprint(_ stats: Insights) -> some View {
         VStack(spacing: 18) {
             HStack {
-                Metric(name: "机场", value: stats.airports.count.formatted())
-                Metric(name: "国家 / 地区", value: stats.countryCount.formatted())
-                Metric(name: "航司", value: stats.airlines.count.formatted())
-                Metric(name: "机型", value: stats.models.count.formatted())
+                Metric(name: L("机场"), value: stats.airports.count.formatted())
+                Metric(name: L("国家 / 地区"), value: stats.countryCount.formatted())
+                Metric(name: L("航司"), value: stats.airlines.count.formatted())
+                Metric(name: L("机型"), value: stats.models.count.formatted())
             }
             Divider()
             HStack(spacing: 22) {
                 Ring(progress: Double(stats.domestic) / Double(max(1, stats.all.count)), color: .sky,
-                     track: .orange.opacity(0.74), text: "\(stats.all.count) 段",
+                     track: .orange.opacity(0.74), text: L("{0} 段", "\(stats.all.count)"),
                      unknown: Double(stats.unknown) / Double(max(1, stats.all.count)))
                 VStack(spacing: 10) {
-                    legend("国内航线", stats.domestic, .sky)
-                    legend("国际 / 地区", stats.international, .orange)
-                    if stats.unknown > 0 { legend("未分类", stats.unknown, .secondary) }
+                    legend(L("国内航线"), stats.domestic, .sky)
+                    legend(L("国际 / 地区"), stats.international, .orange)
+                    if stats.unknown > 0 { legend(L("未分类"), stats.unknown, .secondary) }
                 }
             }
         }.padding(18).card()
@@ -78,23 +78,23 @@ struct InsightsScreen: View {
             Circle().fill(color).frame(width: 8, height: 8)
             Text(label).foregroundStyle(.secondary)
             Spacer()
-            Text("\(count) 段").fontWeight(.semibold)
+            Text(L("{0} 段", "\(count)")).fontWeight(.semibold)
         }.font(.subheadline)
     }
 
     func punctuality(_ s: Insights) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            SectionLabel(label: "准点与延误", symbol: "clock.badge.checkmark")
+            SectionLabel(label: L("准点与延误"), symbol: "clock.badge.checkmark")
             if let ratio = s.punctuality, let mean = s.meanDelay {
                 HStack(spacing: 24) {
                     Ring(progress: ratio, color: .positive, track: .positive.opacity(0.12), text: "\(Int((ratio * 100).rounded()))%")
                     VStack(spacing: 8) {
-                        LabeledContent("准点到达", value: "\(s.onTime) / \(s.delays.count)")
-                        LabeledContent("提前到达", value: "\(s.early) 段")
-                        LabeledContent("平均到达偏差", value: Clock.delay(mean))
+                        LabeledContent(L("准点到达"), value: "\(s.onTime) / \(s.delays.count)")
+                        LabeledContent(L("提前到达"), value: L("{0} 段", "\(s.early)"))
+                        LabeledContent(L("平均到达偏差"), value: Clock.delay(mean))
                     }.font(.subheadline)
                 }
-                LabeledContent("累计实际飞行", value: Clock.duration(s.actualMinutes))
+                LabeledContent(L("累计实际飞行"), value: Clock.duration(s.actualMinutes))
                 if s.delays.count > s.onTime {
                     Divider()
                     ForEach(delayGroups(s)) { group in
@@ -102,61 +102,61 @@ struct InsightsScreen: View {
                             HStack {
                                 Text(group.id)
                                 Spacer()
-                                Text("\(group.count) 段").monospacedDigit()
+                                Text(L("{0} 段", "\(group.count)")).monospacedDigit()
                                 Image(systemName: "chevron.right").font(.caption)
                             }.font(.subheadline).frame(minHeight: 34)
                         }
                     }
                 }
                 if let f = s.worst, let delay = f.arrDelayMin, delay > 0 {
-                    link("最晚到达", flight: f, description: Clock.delay(delay))
+                    link(L("最晚到达"), flight: f, description: Clock.delay(delay))
                 }
-                Text("按实际到达晚于计划不超过 15 分钟计算。仅包含已记录到达时刻的航段。")
+                Text(L("按实际到达晚于计划不超过 15 分钟计算。仅包含已记录到达时刻的航段。"))
                     .font(.caption).foregroundStyle(.secondary)
-            } else { Text("补充实际到达时间后即可查看准点率。").foregroundStyle(.secondary) }
+            } else { Text(L("补充实际到达时间后即可查看准点率。")).foregroundStyle(.secondary) }
         }.padding(18).card()
     }
 
     private func delayGroups(_ stats: Insights) -> [FlightGroup] {
         let flights = stats.all.flights
-        return [FlightGroup("延误 16–59 分钟", flights: flights.filter { (16...59).contains($0.arrDelayMin ?? 0) }),
-                FlightGroup("延误 1–2 小时", flights: flights.filter { (60...119).contains($0.arrDelayMin ?? 0) }),
-                FlightGroup("延误 2 小时及以上", flights: flights.filter { ($0.arrDelayMin ?? 0) >= 120 })]
+        return [FlightGroup(L("延误 16–59 分钟"), flights: flights.filter { (16...59).contains($0.arrDelayMin ?? 0) }),
+                FlightGroup(L("延误 1–2 小时"), flights: flights.filter { (60...119).contains($0.arrDelayMin ?? 0) }),
+                FlightGroup(L("延误 2 小时及以上"), flights: flights.filter { ($0.arrDelayMin ?? 0) >= 120 })]
             .filter { !$0.flights.isEmpty }
     }
 
     func fleet(_ s: Insights) -> some View {
         VStack(alignment: .leading, spacing: 15) {
-            SectionLabel(label: "机型档案", symbol: "airplane.circle")
+            SectionLabel(label: L("机型档案"), symbol: "airplane.circle")
             ForEach(s.makers) { maker in
                 DisclosureGroup {
                     ForEach(FlightGroup.ranked(maker.flights) { Aircraft($0.aircraft).family }) { family in
                         DisclosureGroup {
-                            ForEach(FlightGroup.ranked(family.flights) { $0.aircraft.or("未知机型") }) { model in
+                            ForEach(FlightGroup.ranked(family.flights) { $0.aircraft.or(L("未知机型")) }) { model in
                                 Button { navigation.open(model.flights, title: model.id) } label: {
                                     HStack {
                                         Text(model.id)
                                         Spacer()
-                                        Text("\(model.count) 段")
+                                        Text(L("{0} 段", "\(model.count)"))
                                         Image(systemName: "chevron.right").font(.caption)
                                     }.font(.subheadline).padding(.vertical, 8)
                                 }
                             }
-                        } label: { LabeledContent(family.id, value: "\(family.count) 段").font(.subheadline) }
+                        } label: { LabeledContent(family.id, value: L("{0} 段", "\(family.count)")).font(.subheadline) }
                         .padding(.leading, 12).padding(.top, 8)
                     }
-                } label: { LabeledContent(maker.id, value: "\(maker.count) 段 · \(Clock.duration(maker.minutes))") }
+                } label: { LabeledContent(maker.id, value: L("{0} 段 · {1}", "\(maker.count)", "\(Clock.duration(maker.minutes))")) }
             }
         }.padding(18).card()
     }
 
     func highlights(_ s: Insights) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionLabel(label: "飞行之最", symbol: "sparkles")
-            if let f = s.longest { link("最长", flight: f, description: Clock.duration(f.durationMin)) }
-            if let f = s.shortest { link("最短", flight: f, description: Clock.duration(f.durationMin)) }
+            SectionLabel(label: L("飞行之最"), symbol: "sparkles")
+            if let f = s.longest { link(L("最长"), flight: f, description: Clock.duration(f.durationMin)) }
+            if let f = s.shortest { link(L("最短"), flight: f, description: Clock.duration(f.durationMin)) }
             if let f = s.all.flights.max(by: { $0.distanceKm < $1.distanceKm }) {
-                link("最远", flight: f, description: f.distanceKm.formatted() + " km")
+                link(L("最远"), flight: f, description: f.distanceKm.formatted() + " km")
             }
         }.padding(18).card()
     }
@@ -213,18 +213,18 @@ private struct DistanceHero: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("总飞行距离", systemImage: "globe.asia.australia.fill").font(.subheadline.weight(.medium)).foregroundStyle(Color.ice)
+            Label(L("总飞行距离"), systemImage: "globe.asia.australia.fill").font(.subheadline.weight(.medium)).foregroundStyle(Color.ice)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(stats.all.km.formatted()).font(.system(size: 43, weight: .bold, design: .rounded))
                     .monospacedDigit().counting(Double(stats.all.km))
                 Text("km").font(.headline)
             }.lineLimit(1).minimumScaleFactor(0.50).padding(.trailing, 65)
-            Text("相当于绕地球 \(String(format: "%.2f", Double(stats.all.km) / 40075)) 圈").font(.subheadline).opacity(0.86)
+            Text(L("相当于绕地球 {0} 圈", "\(String(format: "%.2f", Double(stats.all.km) / 40075))")).font(.subheadline).opacity(0.86)
             Divider().overlay(.white.opacity(0.2)).padding(.vertical, 6)
             HStack {
-                Metric(name: "航程", value: "\(stats.all.count) 段")
-                Metric(name: "飞行时长", value: String(format: "%.1f h", Double(stats.all.minutes) / 60))
-                Metric(name: "航线", value: "\(stats.routes.count) 条")
+                Metric(name: L("航程"), value: L("{0} 段", "\(stats.all.count)"))
+                Metric(name: L("飞行时长"), value: String(format: "%.1f h", Double(stats.all.minutes) / 60))
+                Metric(name: L("航线"), value: L("{0} 条", "\(stats.routes.count)"))
             }
         }
         .foregroundStyle(.white)
@@ -261,21 +261,21 @@ private struct TrendChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                SectionLabel(label: year.isEmpty ? "年度航迹" : "月度航迹", symbol: "chart.bar")
+                SectionLabel(label: year.isEmpty ? L("年度航迹") : L("月度航迹"), symbol: "chart.bar")
                 Spacer()
-                Picker("指标", selection: $distance) {
-                    Text("航段").tag(false)
-                    Text("里程").tag(true)
+                Picker(L("指标"), selection: $distance) {
+                    Text(L("航段")).tag(false)
+                    Text(L("里程")).tag(true)
                 }.pickerStyle(.segmented).frame(maxWidth: 136)
             }
             Chart(stats.periods) { period in
                 let value = distance ? period.km : period.count
-                BarMark(x: .value("时间", period.id), y: .value("数值", loaded || reduced ? value : 0),
+                BarMark(x: .value(L("时间"), period.id), y: .value(L("数值"), loaded || reduced ? value : 0),
                         width: .fixed(min(36, 180 / CGFloat(max(1, stats.periods.count)))))
                 .foregroundStyle(LinearGradient(colors: [.sky, .sky.opacity(0.38)], startPoint: .top, endPoint: .bottom))
                 .cornerRadius(5)
-                .accessibilityLabel(period.id + (year.isEmpty ? " 年" : " 月"))
-                .accessibilityValue(value.formatted() + (distance ? " 公里" : " 段"))
+                .accessibilityLabel(period.id + (year.isEmpty ? L(" 年") : L(" 月")))
+                .accessibilityValue(value.formatted() + (distance ? L(" 公里") : L(" 段")))
             }
             .frame(height: 164)
             .chartOverlay { proxy in
@@ -293,7 +293,7 @@ private struct TrendChart: View {
                 HStack(spacing: 10) {
                     ForEach(stats.periods) { period in
                         Button { open(period) } label: {
-                            Text("\(period.id)\(year.isEmpty ? " 年" : " 月") · \(period.count) 段 · \(period.km.formatted()) km")
+                            Text(L("{0}{1} · {2} 段 · {3} km", "\(period.id)", "\(year.isEmpty ? L(" 年") : L(" 月"))", "\(period.count)", "\(period.km.formatted())"))
                                 .font(.caption.bold()).padding(10).background(.quaternary, in: Capsule())
                         }
                     }
@@ -304,7 +304,7 @@ private struct TrendChart: View {
     }
 
     func open(_ period: FlightGroup) {
-        navigation.open(period.flights, title: year.isEmpty ? period.id + " 年" : "\(year) 年 \(period.id) 月")
+        navigation.open(period.flights, title: year.isEmpty ? period.id + L(" 年") : L("{0} 年 {1} 月", "\(year)", "\(period.id)"))
     }
 }
 
@@ -330,7 +330,7 @@ private struct RankingCard: View {
                             HStack {
                                 Text(label).font(.subheadline.weight(.medium)).lineLimit(1)
                                 Spacer()
-                                Text("\(group.count) \(kind == .airport ? "次" : "段")")
+                                Text(L(kind == .airport ? "{0} 次" : "{0} 段", "\(group.count)"))
                                     .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                             }
                             GeometryReader { geo in
@@ -350,7 +350,7 @@ private struct RankingCard: View {
                 }.buttonStyle(PressStyle())
             }
             if groups.count > 5 {
-                Button(expanded ? "收起" : "查看全部 \(groups.count) 项") {
+                Button(expanded ? L("收起") : L("查看全部 {0} 项", "\(groups.count)")) {
                     withAnimation(reduced ? nil : .spring(response: 0.38, dampingFraction: 0.88)) { expanded.toggle() }
                 }.font(.subheadline.bold()).frame(maxWidth: .infinity)
             }

@@ -2,7 +2,7 @@ import Foundation
 
 /// Offline, single-sheet OOXML export. All user text is stored as inline strings, never formulas.
 enum Excel {
-    private static let columns = "日期 航班号 实际承运航司 出发时间 到达时间 出发机场 到达机场 经停机场 机型 注册号 舱位 子舱位代码 座位号 票价 备注".components(separatedBy: " ")
+    private static let columns = "日期 航班号 实际承运航司 出发时间 到达时间 出发机场 到达机场 经停机场 机型 注册号 舱位 子舱位代码 座位号 票价 备注".components(separatedBy: " ").map { L($0) }
 
     static func row(_ f: Flight) -> [String] {
         func time(_ raw: String) -> String {
@@ -14,12 +14,12 @@ enum Excel {
                 airline.matches("^[A-Z0-9]{2}$") ? airline : "",
                 time(f.depTime.or(f.depTimeAct)), time(f.arrTime.or(f.arrTimeAct)),
                 f.dep.compactCode, f.arr.compactCode, f.stopover?.compactCode ?? "",
-                Aircraft(f.aircraft).code, f.reg.compactCode, f.cabin == "商务舱" ? "公务舱" : f.cabin,
+                Aircraft(f.aircraft).code, f.reg.compactCode, L(f.cabin == "商务舱" ? "公务舱" : f.cabin),
                 f.bookingClass?.compactCode ?? "", f.seat.compactCode, f.price.map { String($0) } ?? "", f.note]
     }
 
     private static func escaped(_ text: String) throws -> String {
-        guard text.utf16.count <= 32767 else { throw FlightError("单元格内容超过 Excel 字数限制") }
+        guard text.utf16.count <= 32767 else { throw FlightError(L("单元格内容超过 Excel 字数限制")) }
         return text.replacingOccurrences(of: #"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: "_x([0-9a-fA-F]{4})_", with: "_x005F_x$1_", options: .regularExpression)
             .replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
@@ -27,7 +27,7 @@ enum Excel {
     }
 
     static func workbook(_ flights: [Flight]) throws -> Data {
-        guard !flights.isEmpty, flights.count < 1_048_576 else { throw FlightError("请检查需要导出的航段数量") }
+        guard !flights.isEmpty, flights.count < 1_048_576 else { throw FlightError(L("请检查需要导出的航段数量")) }
         let main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
         let rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
         func link(_ kind: String, _ target: String) -> String {
@@ -56,7 +56,7 @@ enum Excel {
         </Types>
         """
         let workbook = """
-        <workbook xmlns="\(main)" xmlns:r="\(rel)"><sheets><sheet name="我的行程" sheetId="1" r:id="rId1"/></sheets></workbook>
+        <workbook xmlns="\(main)" xmlns:r="\(rel)"><sheets><sheet name="\(L("我的行程"))" sheetId="1" r:id="rId1"/></sheets></workbook>
         """
         let sheet = """
         <worksheet xmlns="\(main)"><dimension ref="A1:O\(flights.count + 1)"/>
@@ -73,7 +73,7 @@ enum Excel {
         var archive = Data(), directory = Data()
         for (path, content) in entries {
             let name = Data(path.utf8), data = Data(content.utf8)
-            guard data.count + archive.count < Int(UInt32.max) else { throw FlightError("Excel 文件过大") }
+            guard data.count + archive.count < Int(UInt32.max) else { throw FlightError(L("Excel 文件过大")) }
             var crc = UInt32.max
             for byte in data {
                 crc ^= UInt32(byte)

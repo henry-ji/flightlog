@@ -54,28 +54,28 @@ struct FlightEditor: View {
                 extra
             }
             .sheetSurface()
-            .navigationTitle(editing ? "编辑航班" : "记录航班").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(editing ? L("编辑航班") : L("记录航班")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") {
+                    Button(L("取消")) {
                         if original == flight { dismiss() } else { discard = true }
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存", action: save).tint(.sky).disabled(request != nil)
+                    Button(L("保存"), action: save).tint(.sky).disabled(request != nil)
                 }
             }
             .interactiveDismissDisabled(flight != original)
-            .confirmationDialog("放弃尚未保存的航班信息？", isPresented: $discard, titleVisibility: .visible) {
-                Button("放弃修改", role: .destructive) { dismiss() }
-                Button("继续填写", role: .cancel) {}
+            .confirmationDialog(L("放弃尚未保存的航班信息？"), isPresented: $discard, titleVisibility: .visible) {
+                Button(L("放弃修改"), role: .destructive) { dismiss() }
+                Button(L("继续填写"), role: .cancel) {}
             }
             .trouble($error)
             .task(id: request) {
                 if let id = request { await search(id) }
             }
             .sheet(item: $activeTime) { field in
-                TimeSheet(title: field.rawValue, value: $flight[dynamicMember: field.path])
+                TimeSheet(title: L(field.rawValue), value: $flight[dynamicMember: field.path])
                     .presentationDetents([.height(340), .large])
             }
         }
@@ -84,7 +84,7 @@ struct FlightEditor: View {
     private var basics: some View {
         Section {
             HStack {
-                Text("航班号")
+                Text(L("航班号"))
                 TextField("CA981", text: $flight.num)
                     .inputCode().multilineTextAlignment(.trailing)
                     .onChange(of: flight.num) { value in
@@ -93,7 +93,7 @@ struct FlightEditor: View {
                         flight.airline = store.catalog.airlines[code] == nil ? "" : code
                     }
             }
-            DatePicker("起飞日期", selection: Binding(get: { Clock.date(flight.date) ?? Date() },
+            DatePicker(L("起飞日期"), selection: Binding(get: { Clock.date(flight.date) ?? Date() },
                                                    set: { flight.date = Clock.day($0) }), displayedComponents: .date)
             Button {
                 if request != nil { request = nil }
@@ -101,9 +101,9 @@ struct FlightEditor: View {
             } label: {
                 HStack {
                     if request != nil { ProgressView() }
-                    Label(request == nil ? "查询并填入航班" : "取消查询", systemImage: request == nil ? "sparkle.magnifyingglass" : "xmark")
+                    Label(request == nil ? L("查询并填入航班") : L("取消查询"), systemImage: request == nil ? "sparkle.magnifyingglass" : "xmark")
                     Spacer()
-                    Text(!store.vfKey.isEmpty ? "飞常准" : !store.adbKey.isEmpty ? "AeroDataBox" : "未配置")
+                    Text(!store.vfKey.isEmpty ? L("飞常准") : !store.adbKey.isEmpty ? "AeroDataBox" : L("未配置"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -116,9 +116,9 @@ struct FlightEditor: View {
                 }), suggestedName: flight.airlineName)
             } label: {
                 HStack {
-                    Text("航空公司")
+                    Text(L("航空公司"))
                     Spacer()
-                    if flight.airline.isEmpty { Text("选择航司").foregroundStyle(.secondary) }
+                    if flight.airline.isEmpty { Text(L("选择航司")).foregroundStyle(.secondary) }
                     else {
                         let carrier = store.catalog.carrier(flight)
                         CarrierMark(code: flight.airline, carrier: carrier, size: 25)
@@ -144,24 +144,24 @@ struct FlightEditor: View {
                     }
                 } label: {
                     HStack {
-                        Text("航司资料与配色")
+                        Text(L("航司资料与配色"))
                         Spacer()
                         Capsule().fill(store.catalog.carrier(flight).stripe).frame(width: 56, height: 9)
                     }
                 }
             }
-        } header: { SectionLabel(label: "航班", symbol: "airplane") }
+        } header: { SectionLabel(label: L("航班"), symbol: "airplane") }
         footer: {
             if store.vfKey.isEmpty && store.adbKey.isEmpty {
-                Text("可手动录入。在设置中添加查询密钥后，可自动填写计划和实际起降时间。")
-            } else { Text("查询会替换机场、起降时间及机型信息，保留座位、舱位和备注。") }
+                Text(L("可手动录入。在设置中添加查询密钥后，可自动填写计划和实际起降时间。"))
+            } else { Text(L("查询会替换机场、起降时间及机型信息，保留座位、舱位和备注。")) }
         }
     }
 
     private var endpoints: some View {
         Section {
-            airportLink("出发", code: $flight.dep)
-            airportLink("到达", code: $flight.arr)
+            airportLink(L("出发"), code: $flight.dep)
+            airportLink(L("到达"), code: $flight.arr)
             Button {
                 let from = flight.dep, terminal = flight.depTerminal
                 flight.dep = flight.arr
@@ -173,10 +173,10 @@ struct FlightEditor: View {
                 HStack {
                     Image(systemName: "arrow.up.arrow.down").rotationEffect(.degrees(rotating && !reduced ? 180 : 0))
                         .animation(.spring(response: 0.38, dampingFraction: 0.7), value: rotating)
-                    Text("交换起降机场")
+                    Text(L("交换起降机场"))
                 }
             }.disabled(flight.dep.isEmpty && flight.arr.isEmpty)
-        } header: { SectionLabel(label: "航线", symbol: "point.topleft.down.curvedto.point.bottomright.up") }
+        } header: { SectionLabel(label: L("航线"), symbol: "point.topleft.down.curvedto.point.bottomright.up") }
     }
 
     private func airportLink(_ label: String, code: Binding<String>) -> some View {
@@ -188,9 +188,9 @@ struct FlightEditor: View {
             HStack {
                 Text(label)
                 Spacer()
-                if current.isEmpty { Text("选择机场").foregroundStyle(.secondary) }
+                if current.isEmpty { Text(L("选择机场")).foregroundStyle(.secondary) }
                 else {
-                    Text(airport?.place ?? "待收录").foregroundStyle(airport == nil ? Color.late : .secondary)
+                    Text(airport?.place ?? L("待收录")).foregroundStyle(airport == nil ? Color.late : .secondary)
                     Text(current).bold().monospaced()
                 }
             }
@@ -204,44 +204,44 @@ struct FlightEditor: View {
                 let value = flight[keyPath: field.path]
                 Button { activeTime = field } label: {
                     HStack {
-                        Text(field.rawValue).foregroundStyle(.primary)
+                        Text(L(field.rawValue)).foregroundStyle(.primary)
                         Spacer()
                         if field == .arrival, offset != 0 {
-                            Text((offset > 0 ? "+" : "") + "\(offset) 天").font(.caption).foregroundStyle(Color.late)
+                            Text((offset > 0 ? "+" : "") + L("{0} 天", "\(offset)")).font(.caption).foregroundStyle(Color.late)
                         }
-                        Text(value.or(field.optional ? "选填" : "选择时间"))
+                        Text(value.or(field.optional ? L("选填") : L("选择时间")))
                             .font(.body.monospacedDigit()).foregroundStyle(value.isEmpty ? Color.secondary : Color.sky)
                             .padding(.horizontal, 10).padding(.vertical, 6).background(.quaternary, in: RoundedRectangle(cornerRadius: 9))
                     }
                 }.buttonStyle(.plain)
             }
-        } header: { SectionLabel(label: "起降时刻", symbol: "clock") }
-        footer: { Text("均为机场当地时间。根据时区自动推算到达日期。") }
+        } header: { SectionLabel(label: L("起降时刻"), symbol: "clock") }
+        footer: { Text(L("均为机场当地时间。根据时区自动推算到达日期。")) }
     }
 
     private var extra: some View {
         Section {
-            input("机型", "A350-900", $flight.aircraft)
-            input("注册号", "B-1234", $flight.reg)
-            Picker("舱位", selection: $flight.cabin) {
+            input(L("机型"), "A350-900", $flight.aircraft)
+            input(L("注册号"), "B-1234", $flight.reg)
+            Picker(L("舱位"), selection: $flight.cabin) {
                 let cabins = ["经济舱", "超级经济舱", "商务舱", "头等舱"]
-                ForEach(cabins, id: \.self) { Text($0).tag($0) }
-                if !cabins.contains(flight.cabin) { Text(flight.cabin).tag(flight.cabin) }
+                ForEach(cabins, id: \.self) { Text(L($0)).tag($0) }
+                if !cabins.contains(flight.cabin) { Text(L(flight.cabin)).tag(flight.cabin) }
             }
-            input("座位", "48K", $flight.seat)
-            DisclosureGroup("航站楼与客票") {
-                input("出发航站楼", "T2", optional(\.depTerminal))
-                input("到达航站楼", "T1", optional(\.arrTerminal))
-                input("实际承运航司", "CA", optional(\.operatingAirline))
-                input("经停机场", "XIY", optional(\.stopover))
-                input("子舱位代码", "Y", optional(\.bookingClass))
+            input(L("座位"), "48K", $flight.seat)
+            DisclosureGroup(L("航站楼与客票")) {
+                input(L("出发航站楼"), "T2", optional(\.depTerminal))
+                input(L("到达航站楼"), "T1", optional(\.arrTerminal))
+                input(L("实际承运航司"), "CA", optional(\.operatingAirline))
+                input(L("经停机场"), "XIY", optional(\.stopover))
+                input(L("子舱位代码"), "Y", optional(\.bookingClass))
                 HStack {
-                    Text("票价")
-                    TextField("选填", value: $flight.price, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    Text(L("票价"))
+                    TextField(L("选填"), value: $flight.price, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                 }
             }
-            TextField("记录旅途中的小事…", text: $flight.note, axis: .vertical).lineLimit(3...8)
-        } header: { SectionLabel(label: "乘机信息", symbol: "ticket") }
+            TextField(L("记录旅途中的小事…"), text: $flight.note, axis: .vertical).lineLimit(3...8)
+        } header: { SectionLabel(label: L("乘机信息"), symbol: "ticket") }
     }
 
     private func optional(_ path: WritableKeyPath<Flight, String?>) -> Binding<String> {
@@ -273,7 +273,7 @@ struct FlightEditor: View {
             flight.arrTerminal = data.arrTerminal
             flight.aircraft = data.aircraft
             flight.reg = data.reg
-            result = [response.source, response.status, response.cached ? "来自缓存" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+            result = [response.source, response.status, response.cached ? L("来自缓存") : ""].filter { !$0.isEmpty }.joined(separator: " · ")
             for code in [data.dep, data.arr] where store.catalog.airports[code] == nil && !store.vfKey.isEmpty {
                 guard !Task.isCancelled else { return }
                 airportHints[code] = try? await store.lookup.airport(code, key: store.vfKey)
@@ -291,7 +291,7 @@ struct FlightEditor: View {
             dismiss()
             if !editing {
                 if navigation.tab == .map { navigation.locate(saved) }
-                store.show("已记录 \(saved.num) · \(saved.dep) → \(saved.arr)")
+                store.show(L("已记录 {0} · {1} → {2}", "\(saved.num)", "\(saved.dep)", "\(saved.arr)"))
             }
         } catch { self.error = error.localizedDescription }
     }
@@ -321,12 +321,12 @@ private struct TimeSheet: View {
         NavigationStack {
             VStack {
                 DatePicker(title, selection: $time, displayedComponents: .hourAndMinute).datePickerStyle(.wheel).labelsHidden()
-                Button("清空时间", role: .destructive) { value = ""; dismiss() }.disabled(value.isEmpty)
+                Button(L("清空时间"), role: .destructive) { value = ""; dismiss() }.disabled(value.isEmpty)
             }
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { CloseSheet() }
-                ToolbarItem(placement: .confirmationAction) { Button("确定") { value = Clock.time(time); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(L("确定")) { value = Clock.time(time); dismiss() } }
             }
             .onAppear { time = Clock.date("2001-01-01", value.or("12:00")) ?? Date() }
         }

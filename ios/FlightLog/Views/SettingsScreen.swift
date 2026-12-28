@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct SettingsScreen: View {
     @EnvironmentObject private var store: FlightStore
+    @Environment(\.openURL) private var openURL
     @AppStorage("flightlog.appearance") private var appearance = "auto"
 
     var body: some View {
@@ -16,53 +17,64 @@ struct SettingsScreen: View {
                                                        startPoint: .topTrailing, endPoint: .bottomLeading),
                                         in: RoundedRectangle(cornerRadius: 17, style: .continuous))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("航迹").font(.title2.bold())
+                            Text(L("航迹")).font(.title2.bold())
                             Text("FlightLog  \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text("\(store.flights.count) 段").foregroundStyle(Color.sky).font(.headline.monospacedDigit())
+                        Text(L("{0} 段", "\(store.flights.count)")).foregroundStyle(Color.sky).font(.headline.monospacedDigit())
                     }.padding(.vertical, 6)
-                    Picker("外观", selection: $appearance) {
-                        Text("跟随系统").tag("auto")
-                        Text("浅色").tag("light")
-                        Text("深色").tag("dark")
+                    Picker(L("外观"), selection: $appearance) {
+                        Text(L("跟随系统")).tag("auto")
+                        Text(L("浅色")).tag("light")
+                        Text(L("深色")).tag("dark")
                     }.pickerStyle(.segmented)
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    } label: {
+                        HStack {
+                            Label(L("语言"), systemImage: "globe")
+                            Spacer()
+                            Text(verbatim: Bundle.main.preferredLocalizations.first == "zh-Hans" ? "简体中文" : "English")
+                                .foregroundStyle(.secondary)
+                            Image(systemName: "arrow.up.forward").font(.caption)
+                        }
+                    }
                 }
-                Section("资料库") {
-                    NavigationLink { CarrierChooser() } label: { Label("航司与配色", systemImage: "paintpalette") }
-                    NavigationLink { AirportChooser() } label: { Label("机场库", systemImage: "airplane.departure") }
+                Section(L("资料库")) {
+                    NavigationLink { CarrierChooser() } label: { Label(L("航司与配色"), systemImage: "paintpalette") }
+                    NavigationLink { AirportChooser() } label: { Label(L("机场库"), systemImage: "airplane.departure") }
                 }
                 if store.queryLoadError != nil || store.cloudLoadError != nil {
                     Section {
                         if let issue = store.queryLoadError { Label(issue, systemImage: "exclamationmark.triangle") }
                         if let issue = store.cloudLoadError { Label(issue, systemImage: "exclamationmark.triangle") }
-                        Button("重新读取服务设置") { store.loadServices() }
+                        Button(L("重新读取服务设置")) { store.loadServices() }
                     } footer: {
-                        Text("本机航班仍可使用。重新保存对应的服务设置将替换原配置。")
+                        Text(L("本机航班仍可使用。重新保存对应的服务设置将替换原配置。"))
                     }
                 }
-                Section("服务") {
+                Section(L("服务")) {
                     NavigationLink { KeySettings() } label: {
                         LabeledContent {
-                            Text(store.vfKey.isEmpty && store.adbKey.isEmpty ? "未配置" : "已配置")
-                        } label: { Label("航班查询", systemImage: "magnifyingglass") }
+                            Text(store.vfKey.isEmpty && store.adbKey.isEmpty ? L("未配置") : L("已配置"))
+                        } label: { Label(L("航班查询"), systemImage: "magnifyingglass") }
                     }
                     NavigationLink { SyncSettings() } label: {
                         LabeledContent {
                             if store.syncing { ProgressView() }
-                            else { Text(store.config.ready ? (store.syncIssue == nil ? "已启用" : "待同步") : "关闭") }
-                        } label: { Label("GitHub 同步", systemImage: "arrow.triangle.2.circlepath") }
+                            else { Text(store.config.ready ? (store.syncIssue == nil ? L("已启用") : L("待同步")) : L("未启用")) }
+                        } label: { Label(L("GitHub 同步"), systemImage: "arrow.triangle.2.circlepath") }
                     }
                 }
                 Section {
-                    NavigationLink { DataSettings() } label: { Label("导入、导出与备份", systemImage: "externaldrive") }
+                    NavigationLink { DataSettings() } label: { Label(L("导入、导出与备份"), systemImage: "externaldrive") }
                 } footer: {
-                    Text("记录保存在本机。启用同步后，航班数据和自定义资料才会同步到指定的 GitHub 私有仓库。")
+                    Text(L("记录保存在本机。启用同步后，航班数据和自定义资料才会同步到指定的 GitHub 私有仓库。"))
                 }
             }
             .sheetSurface()
-            .navigationTitle("设置").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(L("设置")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseSheet() } }
         }
     }
@@ -80,29 +92,29 @@ private struct KeySettings: View {
     var body: some View {
         Form {
             Section {
-                tokenField("飞常准 MCP Key", text: $vf)
+                tokenField(L("飞常准 MCP Key"), text: $vf)
                 testButton(.vf, key: vf)
-                LabeledContent("本月本机查询", value: "\(usage.vf) 次")
-                Link("获取飞常准密钥", destination: URL(string: "https://mcp.variflight.com")!)
-            } header: { SectionLabel(label: "飞常准", symbol: "airplane") }
-            footer: { Text("优先查询飞常准，可查历史航班，服务商可能按次收费。相同航班和日期的结果在本次运行中缓存 10 分钟。") }
+                LabeledContent(L("本月本机查询"), value: L("{0} 次", "\(usage.vf)"))
+                Link(L("获取飞常准密钥"), destination: URL(string: "https://mcp.variflight.com")!)
+            } header: { SectionLabel(label: L("飞常准"), symbol: "airplane") }
+            footer: { Text(L("优先查询飞常准，可查历史航班，服务商可能按次收费。相同航班和日期的结果在本次运行中缓存 10 分钟。")) }
             Section {
                 tokenField("RapidAPI Key", text: $adb)
                 testButton(.adb, key: adb)
-                LabeledContent("本月本机请求", value: "\(usage.adb) 次")
-                if let left = usage.remaining { LabeledContent("上次返回的剩余额度", value: left) }
-                Link("AeroDataBox 订阅", destination: URL(string: "https://rapidapi.com/aerodatabox/api/aerodatabox/pricing")!)
+                LabeledContent(L("本月本机请求"), value: L("{0} 次", "\(usage.adb)"))
+                if let left = usage.remaining { LabeledContent(L("上次返回的剩余额度"), value: left) }
+                Link(L("AeroDataBox 订阅"), destination: URL(string: "https://rapidapi.com/aerodatabox/api/aerodatabox/pricing")!)
             } header: { SectionLabel(label: "AeroDataBox", symbol: "globe") }
-            footer: { Text("未配置飞常准或飞常准额度耗尽时，使用此密钥查询近一年的航班。测试连接也可能占用额度。") }
+            footer: { Text(L("未配置飞常准或飞常准额度耗尽时，使用此密钥查询近一年的航班。测试连接也可能占用额度。")) }
             Section {
-                Button("保存密钥") {
-                    do { try store.saveKeys(vf: vf, adb: adb); message = "密钥已保存到本机钥匙串" }
+                Button(L("保存密钥")) {
+                    do { try store.saveKeys(vf: vf, adb: adb); message = L("密钥已保存到本机钥匙串") }
                     catch { self.error = error.localizedDescription }
                 }.disabled(busy != nil)
                 if !message.isEmpty { Text(message).foregroundStyle(Color.positive) }
-            } footer: { Text("密钥不随航班数据导出或同步。清空输入并保存可以移除密钥。") }
+            } footer: { Text(L("密钥不随航班数据导出或同步。清空输入并保存可以移除密钥。")) }
         }
-        .sheetSurface().navigationTitle("航班查询").navigationBarTitleDisplayMode(.inline)
+        .sheetSurface().navigationTitle(L("航班查询")).navigationBarTitleDisplayMode(.inline)
         .task { vf = store.vfKey; adb = store.adbKey; usage = await store.lookup.counts() }
         .trouble($error)
     }
@@ -115,13 +127,13 @@ private struct KeySettings: View {
                 defer { busy = nil }
                 do {
                     try await store.lookup.probe(provider, key: key.trimmed)
-                    message = provider.rawValue + " 连接成功"
+                    message = L(provider.rawValue) + L(" 连接成功")
                 } catch { self.error = error.localizedDescription }
                 usage = await store.lookup.counts()
             }
         } label: {
             HStack {
-                Label("测试连接", systemImage: "antenna.radiowaves.left.and.right")
+                Label(L("测试连接"), systemImage: "antenna.radiowaves.left.and.right")
                 if busy == provider { Spacer(); ProgressView() }
             }
         }.disabled(busy != nil || key.trimmed.isEmpty)
@@ -158,38 +170,38 @@ private struct SyncSettings: View {
         Form {
             Section {
                 tokenField("GitHub Personal Access Token", text: $token)
-                TextField("用户名/仓库名", text: $repo).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField(L("用户名/仓库名"), text: $repo).textInputAutocapitalization(.never).autocorrectionDisabled()
                 Button { Task { await connect() } } label: {
-                    HStack { Text("连接并检查仓库"); Spacer(); if busy { ProgressView() } }
+                    HStack { Text(L("连接并检查仓库")); Spacer(); if busy { ProgressView() } }
                 }.disabled(busy || token.trimmed.isEmpty)
                 if let verified, verified == repo {
                     if missing {
-                        Button("创建私有仓库") { confirmCreate = true }.disabled(busy)
-                    } else { Label("\(owner) · 私有仓库已验证", systemImage: "checkmark.shield.fill").foregroundStyle(Color.positive) }
+                        Button(L("创建私有仓库")) { confirmCreate = true }.disabled(busy)
+                    } else { Label(L("{0} · 私有仓库已验证", "\(owner)"), systemImage: "checkmark.shield.fill").foregroundStyle(Color.positive) }
                 }
-            } header: { SectionLabel(label: "GitHub 私有仓库", symbol: "lock.shield") }
-            footer: { Text("令牌需要目标私有仓库的内容读写权限。仓库名留空时使用当前账号下的 flightlog-data。") }
+            } header: { SectionLabel(label: L("GitHub 私有仓库"), symbol: "lock.shield") }
+            footer: { Text(L("令牌需要目标私有仓库的内容读写权限。仓库名留空时使用当前账号下的 flightlog-data。")) }
             Section {
-                Toggle("自动同步", isOn: Binding(get: { store.config.enabled }, set: { enabled in
+                Toggle(L("自动同步"), isOn: Binding(get: { store.config.enabled }, set: { enabled in
                     if enabled { confirmEnable = true } else { save(false) }
                 }))
                 .disabled(busy || (!store.config.enabled && (verified == nil || missing || !unchanged)))
                 Button { store.sync() } label: {
-                    HStack { Text("立即同步"); Spacer(); if store.syncing { ProgressView() } }
+                    HStack { Text(L("立即同步")); Spacer(); if store.syncing { ProgressView() } }
                 }.disabled(!store.config.ready || store.syncing || !unchanged)
                 if let date = store.lastSync {
-                    LabeledContent("上次同步", value: date.formatted(date: .abbreviated, time: .shortened))
+                    LabeledContent(L("上次同步"), value: date.formatted(date: .abbreviated, time: .shortened))
                 }
                 if let issue = store.syncIssue { Text(issue).font(.footnote).foregroundStyle(Color.late) }
-            } footer: { Text("更改后延迟 2.5 秒同步，前台联网失败后自动重试。航班按更新时间合并，删除也会同步到其他设备。") }
+            } footer: { Text(L("更改后延迟 2.5 秒同步，前台联网失败后自动重试。航班按更新时间合并，删除也会同步到其他设备。")) }
             if !(store.config.token ?? "").isEmpty {
-                Button("断开连接并清除本机令牌", role: .destructive) {
+                Button(L("断开连接并清除本机令牌"), role: .destructive) {
                     do { try store.saveCloud(CloudConfig()); token = ""; repo = ""; owner = ""; verified = nil }
                     catch { self.error = error.localizedDescription }
                 }.disabled(busy)
             }
         }
-        .sheetSurface().navigationTitle("GitHub 同步").navigationBarTitleDisplayMode(.inline)
+        .sheetSurface().navigationTitle(L("GitHub 同步")).navigationBarTitleDisplayMode(.inline)
         .onAppear {
             token = store.config.token ?? ""
             repo = store.config.repo
@@ -197,14 +209,14 @@ private struct SyncSettings: View {
         }
         .onChange(of: token) { _ in verified = nil }
         .onChange(of: repo) { value in if value != verified { verified = nil } }
-        .alert("创建私有仓库？", isPresented: $confirmCreate) {
-            Button("创建") { Task { await connect(create: true) } }
-            Button("取消", role: .cancel) {}
+        .alert(L("创建私有仓库？"), isPresented: $confirmCreate) {
+            Button(L("创建")) { Task { await connect(create: true) } }
+            Button(L("取消"), role: .cancel) {}
         } message: { Text(repo) }
-        .alert("启用自动同步？", isPresented: $confirmEnable) {
-            Button("启用") { save(true) }
-            Button("取消", role: .cancel) {}
-        } message: { Text("将与 \(repo) 合并并同步本机的 \(store.flights.count) 段记录、机场、航司和配色。") }
+        .alert(L("启用自动同步？"), isPresented: $confirmEnable) {
+            Button(L("启用")) { save(true) }
+            Button(L("取消"), role: .cancel) {}
+        } message: { Text(L("将与 {0} 合并并同步本机的 {1} 段记录、机场、航司和配色。", "\(repo)", "\(store.flights.count)")) }
         .trouble($error)
     }
 
@@ -240,7 +252,7 @@ private struct FlightDocument: FileDocument {
     let data: Data
     init(data: Data) { self.data = data }
     init(configuration: ReadConfiguration) throws {
-        guard let data = configuration.file.regularFileContents else { throw FlightError("文件无效") }
+        guard let data = configuration.file.regularFileContents else { throw FlightError(L("文件无效")) }
         self.data = data
     }
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
@@ -262,17 +274,17 @@ private struct DataSettings: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("本机航段", value: "\(store.flights.count) 段")
-                Button { export(excel: false) } label: { Label("导出 JSON 备份", systemImage: "square.and.arrow.up") }
-                Button { export(excel: true) } label: { Label("导出 Excel 行程", systemImage: "tablecells") }
+                LabeledContent(L("本机航段"), value: L("{0} 段", "\(store.flights.count)"))
+                Button { export(excel: false) } label: { Label(L("导出 JSON 备份"), systemImage: "square.and.arrow.up") }
+                Button { export(excel: true) } label: { Label(L("导出 Excel 行程"), systemImage: "tablecells") }
                     .disabled(store.flights.isEmpty)
-                Button { importing = true } label: { Label("导入 JSON 备份", systemImage: "square.and.arrow.down") }
-                if preparing { ProgressView("正在准备文件") }
+                Button { importing = true } label: { Label(L("导入 JSON 备份"), systemImage: "square.and.arrow.down") }
+                if preparing { ProgressView(L("正在准备文件")) }
                 if !message.isEmpty { Text(message).font(.footnote).foregroundStyle(Color.positive) }
-            } footer: { Text("JSON 包含航班和自定义资料，可供恢复。Excel 适合查看行程，不包含全部字段。") }
+            } footer: { Text(L("JSON 包含航班和自定义资料，可供恢复。Excel 适合查看行程，不包含全部字段。")) }
             .disabled(preparing)
             Section {
-                DisclosureGroup("历史备份（\(history.count)）") {
+                DisclosureGroup(L("历史备份（{0}）", "\(history.count)")) {
                     ForEach(history, id: \.self) { url in
                         Button { preview(url) } label: {
                             HStack {
@@ -283,15 +295,15 @@ private struct DataSettings: View {
                         }
                     }
                 }
-            } footer: { Text("修改前保留上一个版本，最多保存 40 份。选择备份后可以先确认航段数量。") }
+            } footer: { Text(L("修改前保留上一个版本，最多保存 40 份。选择备份后可以先确认航段数量。")) }
             Section {
-                Button("清空航班和自定义资料", role: .destructive) { clear = true }
+                Button(L("清空航班和自定义资料"), role: .destructive) { clear = true }
             }
         }
-        .sheetSurface().navigationTitle("数据与备份").navigationBarTitleDisplayMode(.inline)
+        .sheetSurface().navigationTitle(L("数据与备份")).navigationBarTitleDisplayMode(.inline)
         .onAppear { history = store.disk.snapshots() }
         .fileExporter(isPresented: $exporting, document: document, contentType: contentType, defaultFilename: "FlightLog-" + Clock.day()) { result in
-            do { _ = try result.get(); message = "文件已导出" }
+            do { _ = try result.get(); message = L("文件已导出") }
             catch { self.error = error.localizedDescription }
             document = nil
         }
@@ -303,20 +315,20 @@ private struct DataSettings: View {
                 preview(url)
             } catch { self.error = error.localizedDescription }
         }
-        .alert("替换本机记录？", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { data in
-            Button("替换", role: .destructive) { replace(data) }
-            Button("取消", role: .cancel) {}
+        .alert(L("替换本机记录？"), isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { data in
+            Button(L("替换"), role: .destructive) { replace(data) }
+            Button(L("取消"), role: .cancel) {}
         } message: { data in
-            Text("将用备份中的 \(data.flights.count) 段记录替换本机 \(store.flights.count) 段记录。\(syncNotice)")
+            Text(L("将用备份中的 {0} 段记录替换本机 {1} 段记录。{2}", "\(data.flights.count)", "\(store.flights.count)", "\(syncNotice)"))
         }
-        .alert("确定清空全部记录？", isPresented: $clear) {
-            Button("清空", role: .destructive) { replace(FlightBook()) }
-            Button("取消", role: .cancel) {}
-        } message: { Text("将清空 \(store.flights.count) 段航班和自定义资料。\(syncNotice)") }
+        .alert(L("确定清空全部记录？"), isPresented: $clear) {
+            Button(L("清空"), role: .destructive) { replace(FlightBook()) }
+            Button(L("取消"), role: .cancel) {}
+        } message: { Text(L("将清空 {0} 段航班和自定义资料。{1}", "\(store.flights.count)", "\(syncNotice)")) }
         .trouble($error)
     }
 
-    private var syncNotice: String { store.config.ready ? "更改将同步到其他设备。" : "当前版本会保存在历史备份中。" }
+    private var syncNotice: String { store.config.ready ? L("更改将同步到其他设备。") : L("当前版本会保存在历史备份中。") }
 
     private func dateLabel(_ url: URL) -> String {
         let raw = String(url.lastPathComponent.prefix(19))
@@ -334,7 +346,7 @@ private struct DataSettings: View {
             var next = store.book.replacing(with: book)
             next.recalculate(using: store.base)
             try store.commit(next)
-            message = next.flights.isEmpty ? "已清空记录" : "已恢复 \(next.flights.count) 段航班"
+            message = next.flights.isEmpty ? L("已清空记录") : L("已恢复 {0} 段航班", "\(next.flights.count)")
             history = store.disk.snapshots()
         } catch { self.error = error.localizedDescription }
     }

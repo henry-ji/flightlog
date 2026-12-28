@@ -32,15 +32,18 @@ const AIRLINES = {
 };
 
 const FALLBACK_COLORS = ["#38e1ff", "#ff5d6c", "#3ddc97", "#ffb454", "#ff6fb5", "#8b9dff", "#5eead4", "#fbbf24"];
+const englishAirlines = Object.fromEntries(Object.entries(AIRLINES).map(([code, al]) =>
+  [code, { ...al, name: EN[al.name] ?? al.name, short: EN[al.short] ?? al.short }]));
+const localizedAirlines = () => isEnglish() ? englishAirlines : AIRLINES;
 function airlineInfo(code, name) {
   const c = (code || "").toUpperCase();
   const ov = ((typeof state !== "undefined" && state.airlineColors) || {})[c];
   const ov2 = ((typeof state !== "undefined" && state.airlineColors2) || {})[c];
-  const db = { ...AIRLINES, ...((typeof state !== "undefined" && state.customAirlines) || {}) };
+  const db = { ...localizedAirlines(), ...((typeof state !== "undefined" && state.customAirlines) || {}) };
   if (db[c]) return { code: c, ...db[c], ...(ov ? { color: ov } : {}), color2: ov2 || db[c].color2 || null };
   let h = 0;
   for (const ch of c + (name || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return { code: c || "??", name: name || c || "未知航司", short: name || c || "其他", color: ov || FALLBACK_COLORS[h % FALLBACK_COLORS.length], color2: ov2 || null };
+  return { code: c || "??", name: name || c || tr("未知航司"), short: name || c || tr("其他"), color: ov || FALLBACK_COLORS[h % FALLBACK_COLORS.length], color2: ov2 || null };
 }
 /* 航司 logo：本地 vendor/airlines/{code}.png，缺失时回退为航司色二字码徽标 */
 function alBadgeHTML(code) {
@@ -207,7 +210,7 @@ function queueDiskSave(channel, getPayload) {
         updateDiskStatus();
         if (!diskFailToasted) {
           diskFailToasted = true;
-          toast(`磁盘保存失败（${diskError}）。修改已暂存浏览器，将自动重试；请确认 serve.py 正在运行。`, "error");
+          toast(tr("磁盘保存失败（{0}）。修改已暂存浏览器，将自动重试；请确认 serve.py 正在运行。", diskError), "error");
         }
       }
     });
@@ -227,18 +230,18 @@ function updateDiskStatus() {
   el.classList.add("show");
   if (diskError) {
     el.className = "set-note show err";
-    el.textContent = `⚠ 磁盘写入失败：${diskError}。修改已暂存浏览器，每 10 秒自动重试。`;
+    el.textContent = tr("⚠ 磁盘写入失败：{0}。修改已暂存浏览器，每 10 秒自动重试。", diskError);
   } else if (lastDiskSave) {
     el.className = "set-note show ok";
     el.textContent = NATIVE
-      ? `✓ 已保存到本机 App 存储 · ${lastDiskSave.replace("T", " ").slice(0, 19)}`
-      : `✓ 已保存到磁盘 ${DATA_FILE} · ${lastDiskSave.replace("T", " ").slice(0, 19)}（旧版本自动备份于 data/backups/）`;
+      ? tr("✓ 已保存到本机 App 存储 · {0}", lastDiskSave.replace("T", " ").slice(0, 19))
+      : tr("✓ 已保存到磁盘 {0} · {1}（旧版本自动备份于 data/backups/）", DATA_FILE, lastDiskSave.replace("T", " ").slice(0, 19));
   } else if (diskReady) {
     el.className = "set-note show ok";
-    el.textContent = NATIVE ? "✓ 已连接本机 App 存储" : `✓ 已连接本地磁盘存储 ${DATA_FILE}`;
+    el.textContent = NATIVE ? tr("✓ 已连接本机 App 存储") : tr("✓ 已连接本地磁盘存储 {0}", DATA_FILE);
   } else {
     el.className = "set-note show err";
-    el.textContent = NATIVE ? "⚠ 本机存储不可用，暂用浏览器缓存。" : "⚠ 未连接本地存储服务：请运行 python3 serve.py 后刷新，当前仅使用浏览器缓存。";
+    el.textContent = NATIVE ? tr("⚠ 本机存储不可用，暂用浏览器缓存。") : tr("⚠ 未连接本地存储服务：请运行 python3 serve.py 后刷新，当前仅使用浏览器缓存。");
   }
 }
 
@@ -254,7 +257,7 @@ async function initDiskSync() {
         await diskPut("data", mirror);
         setPending("data", false);
         lastDiskSave = new Date().toISOString();
-        if (mirror.flights.length) toast(`已将浏览器中的 ${mirror.flights.length} 段记录迁移到磁盘 ${DATA_FILE}`, "success");
+        if (mirror.flights.length) toast(tr("已将浏览器中的 {0} 段记录迁移到磁盘 {1}", mirror.flights.length, DATA_FILE), "success");
       }
     } else {
       state.flights = Array.isArray(d.flights) ? d.flights : [];
@@ -282,7 +285,7 @@ async function initDiskSync() {
   } catch (e) {
     diskReady = false;
     updateDiskStatus();
-    toast(NATIVE ? "无法连接本机 App 存储，暂用浏览器缓存。" : "无法连接本地磁盘存储（serve.py），暂用浏览器缓存；服务恢复后自动写入磁盘。", "error");
+    toast(NATIVE ? tr("无法连接本机 App 存储，暂用浏览器缓存。") : tr("无法连接本地磁盘存储（serve.py），暂用浏览器缓存；服务恢复后自动写入磁盘。"), "error");
   }
 }
 
@@ -389,6 +392,7 @@ function flightActuals(f, airports) {
 function fmtDelay(min) {
   if (min == null) return "";
   const a = Math.abs(min), h = Math.floor(a / 60), m = a % 60;
+  if (isEnglish()) return min ? fmtDuration(a) + (min > 0 ? " late" : " early") : "On time";
   const txt = h ? `${h}小时${m ? m + "分" : ""}` : `${m}分`;
   return min > 0 ? `晚${txt}` : min < 0 ? `早${txt}` : "准点";
 }
@@ -407,18 +411,21 @@ function flightDistanceKm(f, airports) {
 function fmtDuration(min) {
   if (!min) return "—";
   const h = Math.floor(min / 60), m = min % 60;
+  if (isEnglish()) return [h && h + "h", m && m + "m"].filter(Boolean).join(" ");
   return m ? `${h}小时${m}分` : `${h}小时`;
 }
 function fmtDurationShort(min) {
   const h = Math.floor(min / 60), m = min % 60;
   return `${h}h${String(m).padStart(2, "0")}m`;
 }
-function fmtKm(km) { return km.toLocaleString("zh-CN"); }
+function fmtKm(km) { return km.toLocaleString(document.documentElement.lang); }
 function fmtDateCN(dateStr) {
   const [y, m, d] = dateStr.split("-");
+  if (isEnglish()) return new Date(dateStr + "T12:00:00").toLocaleDateString("en-US", {dateStyle:"medium"});
   return `${y}年${+m}月${+d}日`;
 }
 function weekdayCN(dateStr) {
+  if (isEnglish()) return new Date(dateStr + "T12:00:00").toLocaleDateString("en-US", {weekday:"short"});
   return "周" + "日一二三四五六"[new Date(dateStr + "T12:00:00").getDay()];
 }
 function fmtUTCOffset(tz, dateStr) {
@@ -483,18 +490,26 @@ async function adbFetch(path, key, timeoutMs = 12000) {
       signal: ctl.signal
     });
   } catch (err) {
-    if (err && err.name === "AbortError") throw new Error("查询超时（12 秒），请检查网络后重试");
-    throw new Error("无法连接 AeroDataBox，请检查网络或代理设置");
+    if (err && err.name === "AbortError") throw new Error(tr("查询超时（12 秒），请检查网络后重试"));
+    throw new Error(tr("无法连接 AeroDataBox，请检查网络或代理设置"));
   } finally {
     clearTimeout(timer);
   }
 }
 function adbHttpError(resp) {
-  if (resp.status === 401 || resp.status === 403) return new Error("Key 无效或未订阅 AeroDataBox：请在 RapidAPI 订阅免费 Basic 档后重试");
-  if (resp.status === 429) return new Error("本月免费额度已用完（600 units/月），下月自动恢复，或改用手动录入");
-  if (resp.status === 404 || resp.status === 204) return new Error("该日期没有此航班记录，请核对航班号与日期，或改用手动录入");
-  if (!resp.ok) return new Error(`AeroDataBox 请求失败（HTTP ${resp.status}）`);
+  if (resp.status === 401 || resp.status === 403) return new Error(tr("Key 无效或未订阅 AeroDataBox：请在 RapidAPI 订阅免费 Basic 档后重试"));
+  if (resp.status === 429) return new Error(tr("本月免费额度已用完（600 units/月），下月自动恢复，或改用手动录入"));
+  if (resp.status === 404 || resp.status === 204) return new Error(tr("该日期没有此航班记录，请核对航班号与日期，或改用手动录入"));
+  if (!resp.ok) return new Error(tr("AeroDataBox 请求失败（HTTP {0}）", resp.status));
   return null;
+}
+
+// The local Python service returns the same lookup errors as the native client.
+function lookupError(message) {
+  const http = /^飞常准请求失败（HTTP (\d+)）$/.exec(message);
+  if (http) return tr("飞常准查询失败（HTTP {0}）", http[1]);
+  if (message.startsWith("无法连接飞常准：")) return tr("无法连接飞常准：{0}", message.split("：").slice(1).join("："));
+  return tr(message);
 }
 
 const ADB_STATUS_CN = {
@@ -577,15 +592,16 @@ async function vfFetch(body, timeoutMs = 45000) {
       signal: ctl.signal
     });
     const r = await resp.json().catch(() => null);
-    if (!resp.ok || !r) throw new Error((r && r.error) || `飞常准查询失败（HTTP ${resp.status}）`);
+    if (r?.error) r.error = lookupError(r.error);
+    if (!resp.ok || !r) throw new Error(r?.error || tr("飞常准查询失败（HTTP {0}）", resp.status));
     if (!r.ok) {
-      const e = new Error(r.error || "飞常准查询失败");
+      const e = new Error(r.error || tr("飞常准查询失败"));
       e.quota = !!r.quota;
       throw e;
     }
     return r;
   } catch (err) {
-    if (err && err.name === "AbortError") throw new Error("飞常准查询超时（45 秒），请重试");
+    if (err && err.name === "AbortError") throw new Error(tr("飞常准查询超时（45 秒），请重试"));
     throw err;
   } finally {
     clearTimeout(timer);
@@ -639,7 +655,7 @@ async function vfCallNative(payload, key) {
 }
 async function vfFetchNative(body) {
   const key = (body.key || "").trim();
-  if (!key) throw new Error("请先在「设置」中填入飞常准 MCP Key");
+  if (!key) throw new Error(tr("请先在「设置」中填入飞常准 MCP Key"));
   const probe = !!body.probe;
   const payload = probe
     ? { jsonrpc: "2.0", id: 1, method: "tools/list" }
@@ -648,11 +664,11 @@ async function vfFetchNative(body) {
   try {
     msg = await vfCallNative(payload, key);
   } catch (e) {
-    if (e.status === 401) throw new Error("飞常准 Key 无效：请在「设置」中核对 MCP Key（mcp.variflight.com 控制台创建）");
-    if (e.status === 402 || e.status === 403) { const q = new Error("飞常准账户余额不足或 Key 已停用：请前往 mcp.variflight.com 控制台检查"); q.quota = true; throw q; }
-    throw new Error(`无法连接飞常准：${e.message || e}`);
+    if (e.status === 401) throw new Error(tr("飞常准 Key 无效：请在「设置」中核对 MCP Key（mcp.variflight.com 控制台创建）"));
+    if (e.status === 402 || e.status === 403) { const q = new Error(tr("飞常准账户余额不足或 Key 已停用：请前往 mcp.variflight.com 控制台检查")); q.quota = true; throw q; }
+    throw new Error(tr("无法连接飞常准：{0}", e.message || e));
   }
-  if (!msg) throw new Error("飞常准返回为空，请重试");
+  if (!msg) throw new Error(tr("飞常准返回为空，请重试"));
   if (msg.error) {
     const emsg = String(msg.error.message || msg.error);
     const e = new Error(emsg); e.quota = VF_QUOTA_RE.test(emsg); throw e;
@@ -661,17 +677,17 @@ async function vfFetchNative(body) {
   if (probe) return { ok: true, tools: (res.tools || []).map(t => t.name) };
   const text = ((res.content || []).find(c => c.type === "text") || {}).text || "";
   if (res.isError || text.startsWith("Error executing tool")) {
-    const e = new Error(text || "飞常准工具执行失败"); e.quota = VF_QUOTA_RE.test(text); throw e;
+    const e = new Error(text || tr("飞常准工具执行失败")); e.quota = VF_QUOTA_RE.test(text); throw e;
   }
   let data = res.structuredContent;
   if (data == null) {
-    if (!text) throw new Error("飞常准返回为空，请重试");
-    try { data = JSON.parse(text); } catch (e) { throw new Error("飞常准返回数据无法解析"); }
+    if (!text) throw new Error(tr("飞常准返回为空，请重试"));
+    try { data = JSON.parse(text); } catch (e) { throw new Error(tr("飞常准返回数据无法解析")); }
   }
   return { ok: true, payload: data };
 }
 async function testVfKey(key) {
-  if (!key) throw new Error("请先填入飞常准 MCP Key");
+  if (!key) throw new Error(tr("请先填入飞常准 MCP Key"));
   const r = await vfFetch({ probe: true, key }, 20000);
   return { tools: r.tools || [] };
 }
@@ -685,7 +701,7 @@ function cacheLookupResult(cacheKey, result) {
 
 async function lookupFlight(num, date, apiKey, vfKey) {
   const key = (num || "").replace(/\s+/g, "").toUpperCase();
-  if (!key || !date) throw new Error("请输入航班号和日期");
+  if (!key || !date) throw new Error(tr("请输入航班号和日期"));
   const cacheKey = `${key}|${date}`;
   const cache = loadLookupCache();
   const hit = cache[cacheKey];
@@ -700,18 +716,18 @@ async function lookupFlight(num, date, apiKey, vfKey) {
       const list = Array.isArray(payload.items) ? payload.items
         : (Array.isArray(payload.data) ? payload.data : (Array.isArray(payload) ? payload : []));
       const it = list[0];
-      if (!it || !it.FlightDepcode || !it.FlightArrcode) throw new Error("飞常准没有该航班在此日期的记录，请核对航班号与日期，或手动录入");
+      if (!it || !it.FlightDepcode || !it.FlightArrcode) throw new Error(tr("飞常准没有该航班在此日期的记录，请核对航班号与日期，或手动录入"));
       const result = parseVfFlight(it, key);
       cacheLookupResult(cacheKey, result);
       return result;
     } catch (err) {
       if (!err.quota) throw err;
-      if (old) throw new Error("飞常准额度已耗尽，且一年前航班无法回退 AeroDataBox：请前往 mcp.variflight.com 充值，或手动录入。");
-      if (!apiKey) throw new Error("飞常准额度已耗尽：请在「设置」中配置 AeroDataBox Key 以自动回退，或充值后重试。");
+      if (old) throw new Error(tr("飞常准额度已耗尽，且一年前航班无法回退 AeroDataBox：请前往 mcp.variflight.com 充值，或手动录入。"));
+      if (!apiKey) throw new Error(tr("飞常准额度已耗尽：请在「设置」中配置 AeroDataBox Key 以自动回退，或充值后重试。"));
       fallback = true;
     }
   } else if (old) {
-    throw new Error("该日期已超过一年，AeroDataBox 不再覆盖：请在「设置」中填入飞常准 MCP Key 后查询，或手动录入。");
+    throw new Error(tr("该日期已超过一年，AeroDataBox 不再覆盖：请在「设置」中填入飞常准 MCP Key 后查询，或手动录入。"));
   }
   if (apiKey) {
     const resp = await adbFetch(`/flights/number/${encodeURIComponent(key)}/${date}`, apiKey);
@@ -722,18 +738,18 @@ async function lookupFlight(num, date, apiKey, vfKey) {
     if (err) throw err;
     const data = await resp.json();
     const fl = Array.isArray(data) ? data[0] : data;
-    if (!fl || !fl.departure || !fl.arrival) throw new Error("API 返回数据不完整，请手动录入");
+    if (!fl || !fl.departure || !fl.arrival) throw new Error(tr("API 返回数据不完整，请手动录入"));
     const result = parseAdbFlight(fl, key);
     if (fallback) result.fallback = true;
     cacheLookupResult(cacheKey, result);
     return result;
   }
-  throw new Error("未配置查询 API：请在「设置」中填入飞常准 MCP Key（默认）或 AeroDataBox 免费 Key 后查询，或直接手动录入。");
+  throw new Error(tr("未配置查询 API：请在「设置」中填入飞常准 MCP Key（默认）或 AeroDataBox 免费 Key 后查询，或直接手动录入。"));
 }
 
 /* 设置页「测试连接」：用最便宜的机场端点验证 Key 与订阅状态 */
 async function testApiKey(key) {
-  if (!key) throw new Error("请先填入 RapidAPI Key");
+  if (!key) throw new Error(tr("请先填入 RapidAPI Key"));
   const resp = await adbFetch("/airports/iata/PEK", key, 10000);
   bumpLookupUsage();
   const q = readQuota(resp);
@@ -741,5 +757,5 @@ async function testApiKey(key) {
   const err = adbHttpError(resp);
   if (err) throw err;
   const ap = await resp.json();
-  return { name: (ap && (ap.fullName || ap.name)) || "北京首都国际机场", usage: lookupUsage() };
+  return { name: (ap && (ap.fullName || ap.name)) || tr("北京首都国际机场"), usage: lookupUsage() };
 }

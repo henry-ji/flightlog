@@ -12,18 +12,18 @@ struct LogScreen: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if store.flights.isEmpty {
-                        EmptySky(title: "还没有飞行记录", subtitle: "记下第一段航程，在地图上点亮航线。", actionTitle: "记录航班") {
+                        EmptySky(title: L("还没有飞行记录"), subtitle: L("记下第一段航程，在地图上点亮航线。"), actionTitle: L("记录航班")) {
                             navigation.sheet = .newFlight
                         }.frame(maxWidth: .infinity).padding(.top, 60)
                     } else {
                         filters
                         if results.isEmpty {
-                            EmptySky(title: "没有匹配的航班", subtitle: "换个关键词，或清除筛选条件。", actionTitle: "清除筛选") {
+                            EmptySky(title: L("没有匹配的航班"), subtitle: L("换个关键词，或清除筛选条件。"), actionTitle: L("清除筛选")) {
                                 query = FlightQuery()
                             }.frame(maxWidth: .infinity)
                         } else {
                             HStack {
-                                Text("\(results.count) 段航程")
+                                Text(L("{0} 段航程", "\(results.count)"))
                                 Spacer()
                                 Text("\(results.reduce(0) { $0 + $1.distanceKm }.formatted()) km")
                             }.font(.subheadline.weight(.medium)).foregroundStyle(.secondary).padding(.horizontal, 4)
@@ -33,8 +33,8 @@ struct LogScreen: View {
                                 }
                                 .buttonStyle(PressStyle())
                                 .contextMenu {
-                                    Button { navigation.sheet = .detail(f.id) } label: { Label("航班详情", systemImage: "ticket") }
-                                    Button { navigation.locate(f) } label: { Label("在地图上查看", systemImage: "map") }
+                                    Button { navigation.sheet = .detail(f.id) } label: { Label(L("航班详情"), systemImage: "ticket") }
+                                    Button { navigation.locate(f) } label: { Label(L("在地图上查看"), systemImage: "map") }
                                         .disabled(store.catalog.airports[f.dep] == nil || store.catalog.airports[f.arr] == nil)
                                 }
                                 .liftIn(index < 5 ? index : 0)
@@ -46,8 +46,8 @@ struct LogScreen: View {
             .scrollDismissesKeyboard(.interactively)
             .animation(reduced ? nil : .easeInOut(duration: 0.25), value: query.sort)
             .background(SkyBackground())
-            .navigationTitle("飞行日志")
-            .searchable(text: $query.search, prompt: "航班、城市、机场、机型或机号")
+            .navigationTitle(L("飞行日志"))
+            .searchable(text: $query.search, prompt: L("航班、城市、机场、机型或机号"))
             .toolbar { PageActions() }
         }
     }
@@ -62,27 +62,27 @@ struct LogScreen: View {
     private func filterRow(compact: Bool) -> some View {
         HStack(spacing: compact ? 6 : 8) {
             Menu {
-                Picker("年份", selection: $query.year) {
-                    Text("全部年份").tag("")
-                    ForEach(store.stats.periods.reversed()) { year in Text(year.id + " 年").tag(year.id) }
+                Picker(L("年份"), selection: $query.year) {
+                    Text(L("全部年份")).tag("")
+                    ForEach(store.stats.periods.reversed()) { year in Text(year.id + L(" 年")).tag(year.id) }
                 }
-            } label: { chip(query.year.or(compact ? "年份" : "全部年份"), "calendar", !query.year.isEmpty, compact) }
+            } label: { chip(query.year.or(compact ? L("年份") : L("全部年份")), "calendar", !query.year.isEmpty, compact) }
             Menu {
-                Picker("航司", selection: $query.airline) {
-                    Text("全部航司").tag("")
+                Picker(L("航司"), selection: $query.airline) {
+                    Text(L("全部航司")).tag("")
                     ForEach(store.stats.airlines) { item in
                         Text(store.catalog.carrier(item.id).name + " · " + item.id).tag(item.id)
                     }
                 }
             } label: {
-                let name = query.airline.isEmpty ? (compact ? "航司" : "全部航司") : store.catalog.carrier(query.airline).short
+                let name = query.airline.isEmpty ? (compact ? L("航司") : L("全部航司")) : store.catalog.carrier(query.airline).short
                 chip(name, "airplane", !query.airline.isEmpty, compact)
             }
             Menu {
-                Picker("排序", selection: $query.sort) {
-                    ForEach(FlightSort.allCases) { option in Text(option.rawValue).tag(option) }
+                Picker(L("排序"), selection: $query.sort) {
+                    ForEach(FlightSort.allCases) { option in Text(L(option.rawValue)).tag(option) }
                 }
-            } label: { chip(query.sort.rawValue, "arrow.up.arrow.down", query.sort != .newest, compact) }
+            } label: { chip(L(query.sort.rawValue), "arrow.up.arrow.down", query.sort != .newest, compact) }
         }
     }
 
@@ -123,9 +123,9 @@ struct FlightTicket: View {
             Rectangle().fill(.clear).frame(height: 1)
                 .overlay { Rectangle().stroke(.secondary.opacity(0.25), style: StrokeStyle(lineWidth: 0.5, dash: [4,4])) }
             HStack(spacing: 10) {
-                Label(flight.aircraft.or("机型未记录"), systemImage: "airplane")
+                Label(flight.aircraft.or(L("机型未记录")), systemImage: "airplane")
                 Spacer(minLength: 2)
-                Text(flight.cabin)
+                Text(L(flight.cabin))
                 if !flight.seat.isEmpty { Label(flight.seat, systemImage: "person.fill") }
                 Image(systemName: "chevron.right").font(.caption2.bold())
             }.font(.caption.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
@@ -186,32 +186,32 @@ struct DetailScreen: View {
                         equipment(f).liftIn(2)
                         if !f.note.isEmpty {
                             VStack(alignment: .leading, spacing: 12) {
-                                SectionLabel(label: "旅途笔记", symbol: "text.quote")
+                                SectionLabel(label: L("旅途笔记"), symbol: "text.quote")
                                 Text(f.note).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                             }.padding(18).routeDetailPanel(mapGlass).liftIn(3)
                         }
                         Button(role: .destructive) { deleting = true } label: {
-                            Label("删除航段", systemImage: "trash").frame(minHeight: 44)
+                            Label(L("删除航段"), systemImage: "trash").frame(minHeight: 44)
                         }.padding(.bottom)
                     }.page().padding(.vertical)
                         .background { if mapGlass { DrawerScrollTop() } }
                 }
                 .scrollDisabled(!panelScrollEnabled)
                 .toolbar {
-                    ToolbarItem(placement: .primaryAction) { Button("编辑") { editing = true } }
+                    ToolbarItem(placement: .primaryAction) { Button(L("编辑")) { editing = true } }
                 }
                 .sheet(isPresented: $editing) { FlightEditor(existing: f) }
-                .confirmationDialog("删除 \(f.num) 这段记录？", isPresented: $deleting, titleVisibility: .visible) {
-                    Button("删除航段", role: .destructive) {
+                .confirmationDialog(L("删除 {0} 这段记录？", "\(f.num)"), isPresented: $deleting, titleVisibility: .visible) {
+                    Button(L("删除航段"), role: .destructive) {
                         do { try store.remove(f); navigation.sheet = nil } catch { self.error = error.localizedDescription }
                     }
-                    Button("取消", role: .cancel) {}
+                    Button(L("取消"), role: .cancel) {}
                 }
-            } else { Text("这条记录已被删除") }
+            } else { Text(L("这条记录已被删除")) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { if !mapGlass { SkyBackground() } }
-        .navigationTitle("航班详情").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(L("航班详情")).navigationBarTitleDisplayMode(.inline)
         .toolbar { if root { ToolbarItem(placement: .cancellationAction) { CloseSheet() } } }
         .trouble($error)
     }
@@ -233,7 +233,7 @@ struct DetailScreen: View {
                 Text(f.distanceKm.formatted() + " km").font(.headline.monospacedDigit())
                 Spacer()
                 if store.catalog.airports[f.dep] != nil && store.catalog.airports[f.arr] != nil {
-                    Button { navigation.locate(f) } label: { Label("在地图上查看", systemImage: "map") }
+                    Button { navigation.locate(f) } label: { Label(L("在地图上查看"), systemImage: "map") }
                         .font(.subheadline.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule)
                 }
             }
@@ -247,16 +247,16 @@ struct DetailScreen: View {
         let plan = f.timetable(in: store.catalog)
         return VStack(alignment: .leading, spacing: 16) {
             HStack {
-                SectionLabel(label: "起降时间", symbol: "clock")
+                SectionLabel(label: L("起降时间"), symbol: "clock")
                 Spacer()
-                Text("机场当地时间").font(.caption).foregroundStyle(.secondary)
+                Text(L("机场当地时间")).font(.caption).foregroundStyle(.secondary)
             }
             stop(f, departure: true, day: 0, date: plan.departure)
             Divider()
             stop(f, departure: false, day: plan.offset, date: plan.arrival)
             if let actual = f.actualDurationMin {
                 Divider()
-                LabeledContent("实际飞行时长", value: Clock.duration(actual)).font(.subheadline.weight(.medium))
+                LabeledContent(L("实际飞行时长"), value: Clock.duration(actual)).font(.subheadline.weight(.medium))
             }
         }.padding(18).routeDetailPanel(mapGlass)
     }
@@ -271,17 +271,17 @@ struct DetailScreen: View {
                 .font(.subheadline.bold()).foregroundStyle(Color.sky)
             HStack(spacing: 6) {
                 if let airport {
-                    Text([airport.country, airport.tz.label(on: date ?? Date())].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text([airport.displayCountry, airport.tz.label(on: date ?? Date())].filter { !$0.isEmpty }.joined(separator: " · "))
                 }
-                if !terminal.isEmpty { Text("航站楼 \(terminal)") }
+                if !terminal.isEmpty { Text(L("航站楼 {0}", "\(terminal)")) }
             }.font(.caption).foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("计划").font(.caption)
+                Text(L("计划")).font(.caption)
                 Text((departure ? f.depTime : f.arrTime).or("—"))
-                if day != 0 { Text((day > 0 ? "+" : "") + "\(day)天").font(.caption2.bold()).foregroundStyle(Color.late) }
+                if day != 0 { Text((day > 0 ? "+" : "") + L("{0}天", "\(day)")).font(.caption2.bold()).foregroundStyle(Color.late) }
                 Spacer(minLength: 0)
                 if !actual.isEmpty {
-                    Text("实际").font(.caption)
+                    Text(L("实际")).font(.caption)
                     Text(actual)
                     if let delay = departure ? f.depDelayMin : f.arrDelayMin { DelayLabel(minutes: delay) }
                 }
@@ -291,18 +291,18 @@ struct DetailScreen: View {
 
     private func equipment(_ f: Flight) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionLabel(label: "乘机信息", symbol: "ticket")
-            LabeledContent("机型", value: f.aircraft.or("—"))
-            LabeledContent("注册号", value: f.reg.or("—"))
+            SectionLabel(label: L("乘机信息"), symbol: "ticket")
+            LabeledContent(L("机型"), value: f.aircraft.or("—"))
+            LabeledContent(L("注册号"), value: f.reg.or("—"))
             Divider()
-            LabeledContent("舱位", value: f.cabin)
-            LabeledContent("座位", value: f.seat.or("—"))
+            LabeledContent(L("舱位"), value: L(f.cabin))
+            LabeledContent(L("座位"), value: f.seat.or("—"))
             if let operating = f.operatingAirline, !operating.isEmpty {
-                LabeledContent("实际承运航司", value: store.catalog.carrier(operating).name)
+                LabeledContent(L("实际承运航司"), value: store.catalog.carrier(operating).name)
             }
-            if let booking = f.bookingClass, !booking.isEmpty { LabeledContent("子舱位代码", value: booking) }
-            if let via = f.stopover, !via.isEmpty { LabeledContent("经停", value: via) }
-            if let price = f.price { LabeledContent("票价", value: price.formatted()) }
+            if let booking = f.bookingClass, !booking.isEmpty { LabeledContent(L("子舱位代码"), value: booking) }
+            if let via = f.stopover, !via.isEmpty { LabeledContent(L("经停"), value: via) }
+            if let price = f.price { LabeledContent(L("票价"), value: price.formatted()) }
         }.padding(18).routeDetailPanel(mapGlass)
     }
 }
@@ -342,9 +342,9 @@ struct MapRouteDrawer: View {
     }
 
     private var title: String {
-        if flightID != nil { return "航班详情" }
+        if flightID != nil { return L("航班详情") }
         if case let .group(group) = item { return group.id }
-        return "航线详情"
+        return L("航线详情")
     }
 
     var body: some View {
@@ -389,7 +389,7 @@ struct MapRouteDrawer: View {
             }
             .mapRouteDrawerGlass(shape, progress: metrics.progress, opaque: reducedTransparency)
             .overlay { shape.strokeBorder(.primary.opacity(0.09 - 0.035 * metrics.progress), lineWidth: 0.75).allowsHitTesting(false) }
-            .accessibilityAction(named: Text(expanded ? "收起详情" : "展开为全屏")) { settle(!expanded) }
+            .accessibilityAction(named: Text(expanded ? L("收起详情") : L("展开为全屏"))) { settle(!expanded) }
             .accessibilityAction(.escape, close)
             .position(x: width / 2, y: metrics.top + metrics.availableHeight - metrics.height / 2)
         }
@@ -402,24 +402,24 @@ struct MapRouteDrawer: View {
                 Button { selectedFlight = nil } label: {
                     Image(systemName: "chevron.backward").frame(width: 44, height: 44)
                 }
-                .accessibilityLabel("返回航线")
+                .accessibilityLabel(L("返回航线"))
             } else {
                 Button(action: close) {
                     Image(systemName: "xmark").frame(width: 44, height: 44)
                 }
-                .accessibilityLabel("关闭详情")
+                .accessibilityLabel(L("关闭详情"))
             }
             Text(title).font(.headline).lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
             if let flightID, let flight = store.flights.first(where: { $0.id == flightID }) {
-                Button("编辑") { editingFlight = flight }
+                Button(L("编辑")) { editingFlight = flight }
                     .padding(.horizontal, 9).frame(minHeight: 44)
             } else {
                 Button { settle(!expanded) } label: {
                     Image(systemName: expanded ? "chevron.down" : "chevron.up").frame(width: 44, height: 44)
                 }
-                .accessibilityLabel(expanded ? "收起详情" : "展开为全屏")
+                .accessibilityLabel(expanded ? L("收起详情") : L("展开为全屏"))
             }
         }
         .font(.subheadline.weight(.semibold))

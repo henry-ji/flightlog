@@ -50,7 +50,7 @@ struct FlightMapScreen: View {
                 Spacer(minLength: 0)
                 if store.flights.isEmpty && height != .compact {
                     Button { navigation.sheet = .newFlight } label: {
-                        Label("记录第一段航程", systemImage: "airplane.departure")
+                        Label(L("记录第一段航程"), systemImage: "airplane.departure")
                             .font(.headline).padding(.horizontal, 20).frame(height: 48).glass()
                     }.buttonStyle(PressStyle()).liftIn()
                 }
@@ -91,11 +91,11 @@ struct FlightMapScreen: View {
         let stats = store.stats.all
         return HStack(spacing: 7) {
             HStack(spacing: 4) {
-                metric(stats.count.formatted(), "航段", Double(stats.count))
+                metric(stats.count.formatted(), L("航段"), Double(stats.count))
                 Divider().frame(height: 20)
-                metric(stats.km.formatted(), "距离 km", Double(stats.km))
+                metric(stats.km.formatted(), L("距离 km"), Double(stats.km))
                 Divider().frame(height: 20)
-                metric(String(format: "%.1f", Double(stats.minutes) / 60), "时长 h", Double(stats.minutes))
+                metric(String(format: "%.1f", Double(stats.minutes) / 60), L("时长 h"), Double(stats.minutes))
             }
             .padding(.horizontal, 9).padding(.vertical, 5).frame(minHeight: 48)
             .glass(24)
@@ -104,10 +104,10 @@ struct FlightMapScreen: View {
                 Image(systemName: "plus").font(.title3.bold()).frame(width: 46, height: 46)
                     .foregroundStyle(Color(hex: "07324A")).background(Color.ice.gradient, in: Circle())
                     .shadow(color: .cyan.opacity(0.25), radius: 8, y: 3)
-            }.buttonStyle(PressStyle()).accessibilityLabel("记录航班")
+            }.buttonStyle(PressStyle()).accessibilityLabel(L("记录航班"))
             Button { navigation.sheet = .settings } label: {
                 Image(systemName: "gearshape").font(.title3).frame(width: 46, height: 46).glass()
-            }.buttonStyle(PressStyle()).accessibilityLabel("设置")
+            }.buttonStyle(PressStyle()).accessibilityLabel(L("设置"))
         }
     }
 
@@ -123,11 +123,11 @@ struct FlightMapScreen: View {
     private var controls: some View {
         HStack {
             Menu {
-                Picker("底图", selection: $theme) {
-                    ForEach(MapTheme.allCases) { option in Label(option.rawValue, systemImage: option.icon).tag(option) }
+                Picker(L("底图"), selection: $theme) {
+                    ForEach(MapTheme.allCases) { option in Label(L(option.rawValue), systemImage: option.icon).tag(option) }
                 }
             } label: {
-                Label("底图", systemImage: theme.icon).padding(.horizontal, 16).frame(height: 46).glass()
+                Label(L("底图"), systemImage: theme.icon).padding(.horizontal, 16).frame(height: 46).glass()
             }.foregroundStyle(.primary)
             Spacer()
             if !store.stats.airlines.isEmpty {
@@ -136,14 +136,14 @@ struct FlightMapScreen: View {
                 } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "line.3.horizontal.decrease.circle")
-                        Text("航司")
+                        Text(L("航司"))
                         if !navigation.hidden.isEmpty {
                             Text("\(store.stats.airlines.count - navigation.hidden.count)/\(store.stats.airlines.count)")
                                 .font(.caption.bold()).foregroundStyle(Color.sky)
                         }
                         Image(systemName: "chevron.up").font(.caption.bold()).rotationEffect(.degrees(expanded ? 180 : 0))
                     }.padding(.horizontal, 16).frame(height: 46).glass()
-                }.buttonStyle(PressStyle()).accessibilityValue(expanded ? "已展开" : "已折叠")
+                }.buttonStyle(PressStyle()).accessibilityValue(expanded ? L("已展开") : L("已折叠"))
             }
         }.font(.subheadline.weight(.semibold))
     }
@@ -152,7 +152,7 @@ struct FlightMapScreen: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 7) {
                 Button { navigation.hidden.removeAll() } label: {
-                    Text("全部").font(.subheadline.bold()).padding(.horizontal, 12)
+                    Text(L("全部")).font(.subheadline.bold()).padding(.horizontal, 12)
                         .frame(height: 44).background(.primary.opacity(0.08), in: Capsule())
                 }
                 ForEach(store.stats.airlines) { group in
@@ -170,9 +170,9 @@ struct FlightMapScreen: View {
                         }.padding(.horizontal, 12).frame(height: 44)
                             .background(carrier.tint.opacity(isOn ? 0.18 : 0.02), in: Capsule())
                             .opacity(isOn ? 1 : 0.58)
-                    }.accessibilityValue(isOn ? "已显示" : "已隐藏")
-                        .accessibilityAction(named: "仅显示此航司") { isolate(group.id) }
-                        .contextMenu { Button("仅显示此航司") { isolate(group.id) } }
+                    }.accessibilityValue(isOn ? L("已显示") : L("已隐藏"))
+                        .accessibilityAction(named: L("仅显示此航司")) { isolate(group.id) }
+                        .contextMenu { Button(L("仅显示此航司")) { isolate(group.id) } }
                 }
             }.buttonStyle(PressStyle()).font(.subheadline.weight(.medium)).padding(6)
         }.fixedSize(horizontal: false, vertical: true).glass(28)

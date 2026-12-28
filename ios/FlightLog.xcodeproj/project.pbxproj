@@ -30,6 +30,8 @@
 		B10000000000000000000023 /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000022 /* SettingsScreen.swift */; };
 		AA0000000000000000000012 /* FlightLogApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000011 /* FlightLogApp.swift */; };
 		AA0000000000000000000019 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000018 /* Assets.xcassets */; };
+		C30000000000000000000003 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000000 /* Localizable.strings */; };
+		C30000000000000000000013 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000010 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -58,6 +60,10 @@
 		AA0000000000000000000011 /* FlightLogApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightLogApp.swift; sourceTree = "<group>"; };
 		AA0000000000000000000017 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0000000000000000000018 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C30000000000000000000001 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		C30000000000000000000002 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		C30000000000000000000011 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		C30000000000000000000012 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -69,6 +75,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
+
+		C30000000000000000000000 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (C30000000000000000000001 /* en */, C30000000000000000000002 /* zh-Hans */);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+
+		C30000000000000000000010 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (C30000000000000000000011 /* en */, C30000000000000000000012 /* zh-Hans */);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
 
 /* Begin PBXGroup section */
 		AA0000000000000000000002 = {
@@ -112,6 +132,8 @@
 				B1000000000000000000001E /* LogScreen.swift */,
 				B10000000000000000000020 /* RouteMap.swift */,
 				B10000000000000000000022 /* SettingsScreen.swift */,
+				C30000000000000000000000 /* Localizable.strings */,
+				C30000000000000000000010 /* InfoPlist.strings */,
 				AA0000000000000000000017 /* Info.plist */,
 				AA0000000000000000000018 /* Assets.xcassets */,
 			);
@@ -177,6 +199,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C30000000000000000000003 /* Localizable.strings in Resources */,
+				C30000000000000000000013 /* InfoPlist.strings in Resources */,
 				AA0000000000000000000019 /* Assets.xcassets in Resources */,
 				B20000000000000000000005 /* LandMask.png in Resources */,
 				B20000000000000000000003 /* Globe.metal.txt in Resources */,
@@ -274,7 +298,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.1.0;
+				MARKETING_VERSION = 2.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.henryji.flightlog;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -298,7 +322,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.1.0;
+				MARKETING_VERSION = 2.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.henryji.flightlog;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";

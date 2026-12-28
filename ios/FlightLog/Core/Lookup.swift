@@ -20,8 +20,8 @@ actor FlightLookup {
         case quota, session
         var errorDescription: String? {
             switch self {
-            case .quota: return "飞常准额度不足或密钥已停用，请检查账户。"
-            case .session: return "飞常准会话无效，请重试。"
+            case .quota: return L("飞常准额度不足或密钥已停用，请检查账户。")
+            case .session: return L("飞常准会话无效，请重试。")
             }
         }
     }
@@ -49,7 +49,7 @@ actor FlightLookup {
     }
 
     private func adb(_ path: String, key: String) async throws -> Any {
-        guard let url = URL(string: "https://\(adbHost)/\(path)") else { throw FlightError("请检查航班号") }
+        guard let url = URL(string: "https://\(adbHost)/\(path)") else { throw FlightError(L("请检查航班号")) }
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.setValue(key, forHTTPHeaderField: "x-rapidapi-key")
         request.setValue(adbHost, forHTTPHeaderField: "x-rapidapi-host")
@@ -59,11 +59,11 @@ actor FlightLookup {
             usage.set(value, forKey: "remaining.\(month)")
         }
         switch response.status {
-        case 401, 403: throw FlightError("请检查 RapidAPI 密钥及 AeroDataBox 订阅")
-        case 429: throw FlightError("AeroDataBox 额度不足，请手动录入")
-        case 204, 404: throw FlightError("没有匹配的航班，请核对日期和航班号")
+        case 401, 403: throw FlightError(L("请检查 RapidAPI 密钥及 AeroDataBox 订阅"))
+        case 429: throw FlightError(L("AeroDataBox 额度不足，请手动录入"))
+        case 204, 404: throw FlightError(L("没有匹配的航班，请核对日期和航班号"))
         case 200...299: return try JSONSerialization.jsonObject(with: response.data)
-        default: throw FlightError("AeroDataBox 查询失败（\(response.status)）")
+        default: throw FlightError(L("AeroDataBox 查询失败（{0}）", "\(response.status)"))
         }
     }
 
@@ -80,8 +80,8 @@ actor FlightLookup {
         let text = String(decoding: response.data, as: UTF8.self)
         if [400,404,406].contains(response.status), text.localizedCaseInsensitiveContains("session") { throw Failure.session }
         if [402,403].contains(response.status) { throw Failure.quota }
-        if response.status == 401 { throw FlightError("飞常准密钥无效") }
-        guard response.success else { throw FlightError("飞常准请求失败（\(response.status)）") }
+        if response.status == 401 { throw FlightError(L("飞常准密钥无效")) }
+        guard response.success else { throw FlightError(L("飞常准请求失败（{0}）", "\(response.status)")) }
         var message: JSONObject = [:]
         if text.contains("data:") && !text.trimmed.hasPrefix("{") {
             for line in text.components(separatedBy: .newlines) where line.hasPrefix("data:") {
@@ -95,7 +95,7 @@ actor FlightLookup {
             let reason = message.object("error").text("message").or(content).lowercased()
             if reason.contains("session") { throw Failure.session }
             if reason.matches("余额|额度|积分|欠费|不足|balance|credit|quota|insufficient|payment") { throw Failure.quota }
-            throw FlightError("飞常准未能完成查询，请核对密钥、日期和输入内容")
+            throw FlightError(L("飞常准未能完成查询，请核对密钥、日期和输入内容"))
         }
         return (result, response.headers["mcp-session-id"])
     }
@@ -113,7 +113,7 @@ actor FlightLookup {
             _ = try? await rpc(["jsonrpc":"2.0", "method":"notifications/initialized"], key: key, session: sid)
             result = try await rpc(payload, key: key, session: sid).0
         }
-        guard !result.isEmpty else { throw FlightError("飞常准没有返回内容") }
+        guard !result.isEmpty else { throw FlightError(L("飞常准没有返回内容")) }
         if tool == nil { return result }
         count("vf")
         if let structured = result["structuredContent"], !(structured is NSNull) { return structured }
@@ -122,7 +122,7 @@ actor FlightLookup {
     }
 
     func probe(_ provider: Provider, key: String) async throws {
-        guard !key.trimmed.isEmpty else { throw FlightError("请填写密钥") }
+        guard !key.trimmed.isEmpty else { throw FlightError(L("请填写密钥")) }
         switch provider {
         case .vf: _ = try await call(nil, key: key)
         case .adb: _ = try await adb("airports/iata/PEK", key: key)
@@ -131,14 +131,14 @@ actor FlightLookup {
 
     func airport(_ code: String, key: String) async throws -> Airport {
         if let existing = airports[code] { return existing }
-        guard !key.isEmpty, code.matches("^[A-Z]{3}$") else { throw FlightError("需要机场三字码和飞常准密钥") }
+        guard !key.isEmpty, code.matches("^[A-Z]{3}$") else { throw FlightError(L("需要机场三字码和飞常准密钥")) }
         let payload = try await call("getAirportInfoByCode", args: ["code":code], key: key) as? JSONObject
         let info = payload?.object("item").object("baseInfo") ?? [:]
         guard let lat = Double(info.text("lat")), let lon = Double(info.text("lon")) else {
-            throw FlightError("未查到该机场坐标，请手动填写")
+            throw FlightError(L("未查到该机场坐标，请手动填写"))
         }
         let offset = (Double(info.text("offsetTime")) ?? 0) / 3600
-        guard (-18...18).contains(offset) else { throw FlightError("机场时差超出范围") }
+        guard (-18...18).contains(offset) else { throw FlightError(L("机场时差超出范围")) }
         let value = Airport(code: code, name: info.text("cname").or(info.text("name")).or(code),
                             city: info.text("city"), country: info.text("country"), lat: lat, lon: lon,
                             tz: .hours(offset), custom: true)
@@ -150,7 +150,7 @@ actor FlightLookup {
     func flight(_ number: String, date: String, vf: String, adbKey: String, now: Date = Date()) async throws -> LookupResult {
         let num = number.compactCode
         guard num.matches("^[A-Z0-9]{2,3}[0-9]{1,5}[A-Z]?$"), let day = Clock.date(date) else {
-            throw FlightError("请填写日期和正确的航班号，例如 CA981")
+            throw FlightError(L("请填写日期和正确的航班号，例如 CA981"))
         }
         let id = num + date
         if let (time, value) = cache[id], now.timeIntervalSince(time) < 600 {
@@ -165,24 +165,24 @@ actor FlightLookup {
                 let data = try await call("getFlightStatus", args: ["fnum": num, "date": date], key: vf)
                 let obj = data as? JSONObject
                 let list = (obj?["items"] as? [JSONObject]) ?? (obj?["data"] as? [JSONObject]) ?? (data as? [JSONObject])
-                guard let item = list?.first else { throw FlightError("未查到该航班，请核对日期和航班号") }
+                guard let item = list?.first else { throw FlightError(L("未查到该航班，请核对日期和航班号")) }
                 found = Self.parse(item, provider: .vf, num: num, date: date)
             } catch Failure.quota {
                 guard !old, !adbKey.isEmpty else { throw Failure.quota }
             }
         }
         if found == nil {
-            guard !old else { throw FlightError("超过一年的历史记录需要飞常准密钥，也可以手动填写") }
-            guard !adbKey.isEmpty else { throw FlightError("请在设置中配置查询密钥，或手动填写航班") }
+            guard !old else { throw FlightError(L("超过一年的历史记录需要飞常准密钥，也可以手动填写")) }
+            guard !adbKey.isEmpty else { throw FlightError(L("请在设置中配置查询密钥，或手动填写航班")) }
             let data = try await adb("flights/number/\(num)/\(date)", key: adbKey)
             guard let item = (data as? [JSONObject])?.first ?? (data as? JSONObject) else {
-                throw FlightError("没有匹配的航班")
+                throw FlightError(L("没有匹配的航班"))
             }
             found = Self.parse(item, provider: .adb, num: num, date: date)
-            if !vf.isEmpty { found?.source += " · 自动回退" }
+            if !vf.isEmpty { found?.source += L(" · 自动回退") }
         }
         guard let found, !found.flight.dep.isEmpty, !found.flight.arr.isEmpty else {
-            throw FlightError("未取得完整起降机场，请手动录入")
+            throw FlightError(L("未取得完整起降机场，请手动录入"))
         }
         if cache.count >= 60, let oldest = cache.min(by: { $0.value.0 < $1.value.0 })?.key { cache.removeValue(forKey: oldest) }
         cache[id] = (now, found)
@@ -213,20 +213,20 @@ actor FlightLookup {
         f.arrTerminal = vf ? obj.text("FlightArrTerminal") : arr.text("terminal")
         f.aircraft = vf ? obj.text("miniAirplaneModels").or(obj.text("generic")) : plane.text("model")
         f.reg = vf ? obj.text("aircraftNumber") : plane.text("reg")
-        let statuses = ["Scheduled":"计划","Expected":"预计","CheckIn":"值机中","Boarding":"登机中","Departed":"已起飞",
-                        "Active":"飞行中","EnRoute":"飞行中","Landed":"已落地","Arrived":"已到达","Cancelled":"已取消",
-                        "Diverted":"备降","Delayed":"延误","GateClosed":"舱门关闭","Approaching":"进近中","Taxiing":"滑行中"]
+        let statuses = ["Scheduled":L("计划"),"Expected":L("预计"),"CheckIn":L("值机中"),"Boarding":L("登机中"),"Departed":L("已起飞"),
+                        "Active":L("飞行中"),"EnRoute":L("飞行中"),"Landed":L("已落地"),"Arrived":L("已到达"),"Cancelled":L("已取消"),
+                        "Diverted":L("备降"),"Delayed":L("延误"),"GateClosed":L("舱门关闭"),"Approaching":L("进近中"),"Taxiing":L("滑行中")]
         return LookupResult(flight: f, originName: vf ? obj.text("FlightDepAirport") : dep.object("airport").text("name"),
                             destinationName: vf ? obj.text("FlightArrAirport") : arr.object("airport").text("name"),
-                            status: vf ? obj.text("FlightState") : statuses[obj.text("status")] ?? obj.text("status"), source: provider.rawValue)
+                            status: vf ? L(obj.text("FlightState")) : statuses[obj.text("status")] ?? obj.text("status"), source: L(provider.rawValue))
     }
 
     func logo(_ code: String) async throws -> String {
         guard code.matches("^[A-Z0-9]{2}$"),
-              let url = URL(string: "https://images.kiwi.com/airlines/64x64/\(code).png") else { throw FlightError("请检查航司代码") }
+              let url = URL(string: "https://images.kiwi.com/airlines/64x64/\(code).png") else { throw FlightError(L("请检查航司代码")) }
         let r = try await transport.send(URLRequest(url: url, timeoutInterval: 10))
         guard r.success, r.data.count < 250_000, r.data.starts(with: [137,80,78,71,13,10,26,10]) else {
-            throw FlightError("未找到标志，将使用航司代码")
+            throw FlightError(L("未找到标志，将使用航司代码"))
         }
         return "data:image/png;base64," + r.data.base64EncodedString()
     }

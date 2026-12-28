@@ -110,8 +110,9 @@ ipcMain.handle("fl:fetch", async (e, req) => {
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1024, minHeight: 700,
-    backgroundColor: "#080f1b", title: "航迹 FlightLog",
+    backgroundColor: "#080f1b", title: "FlightLog",
     webPreferences: {
+      additionalArguments: ["--flightlog-language=" + (app.getPreferredSystemLanguages()[0] || app.getLocale())],
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true, sandbox: true, nodeIntegration: false
     }

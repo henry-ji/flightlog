@@ -14,7 +14,6 @@ struct FlightLogApp: App {
             }
             .tint(.sky)
             .preferredColorScheme(appearance == "auto" ? nil : appearance == "dark" ? .dark : .light)
-            .environment(\.locale, Locale(identifier: "zh_CN"))
             .environmentObject(store)
             .onAppear { store.foreground(phase == .active) }
             .onChange(of: phase) { value in store.foreground(value == .active) }
@@ -94,13 +93,13 @@ struct FlightHome: View {
         TabView(selection: $navigation.tab) {
             FlightMapScreen()
                 .environment(\.horizontalSizeClass, width)
-                .tabItem { Label("地图", systemImage: "map.fill") }.tag(FlightNavigation.Tab.map)
+                .tabItem { Label(L("地图"), systemImage: "map.fill") }.tag(FlightNavigation.Tab.map)
             LogScreen()
                 .environment(\.horizontalSizeClass, width)
-                .tabItem { Label("日志", systemImage: "book.closed.fill") }.tag(FlightNavigation.Tab.log)
+                .tabItem { Label(L("日志"), systemImage: "book.closed.fill") }.tag(FlightNavigation.Tab.log)
             InsightsScreen()
                 .environment(\.horizontalSizeClass, width)
-                .tabItem { Label("总结", systemImage: "chart.bar.fill") }.tag(FlightNavigation.Tab.insights)
+                .tabItem { Label(L("总结"), systemImage: "chart.bar.fill") }.tag(FlightNavigation.Tab.insights)
         }
         // Keep tabs on the bottom on iPad, without changing the page's own size class.
         .environment(\.horizontalSizeClass, .compact)
@@ -111,10 +110,10 @@ struct FlightHome: View {
                     Image(systemName: notice.undo == nil ? "checkmark.circle.fill" : "trash")
                     Text(notice.title).font(.subheadline.weight(.medium))
                     if let undo = notice.undo {
-                        Button("撤销") { store.undo(undo) }.font(.subheadline.bold())
+                        Button(L("撤销")) { store.undo(undo) }.font(.subheadline.bold())
                     }
                     Button { store.notice = nil } label: { Image(systemName: "xmark").font(.caption.bold()) }
-                        .accessibilityLabel("关闭提示")
+                        .accessibilityLabel(L("关闭提示"))
                 }.padding(14).glass().padding(12)
                     .transition(reduced ? .opacity : .move(edge: .top).combined(with: .opacity))
                     .id(notice.id)
@@ -140,8 +139,8 @@ struct PageActions: ToolbarContent {
     @EnvironmentObject private var navigation: FlightNavigation
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .navigationBarTrailing) {
-            Button { navigation.sheet = .newFlight } label: { Label("记录航班", systemImage: "plus") }
-            Button { navigation.sheet = .settings } label: { Label("设置", systemImage: "gearshape") }
+            Button { navigation.sheet = .newFlight } label: { Label(L("记录航班"), systemImage: "plus") }
+            Button { navigation.sheet = .settings } label: { Label(L("设置"), systemImage: "gearshape") }
         }
     }
 }
@@ -156,23 +155,23 @@ struct RecoveryScreen: View {
         NavigationStack {
             List {
                 Section {
-                    Label("原文件仍保留在本机", systemImage: "externaldrive.badge.exclamationmark")
+                    Label(L("原文件仍保留在本机"), systemImage: "externaldrive.badge.exclamationmark")
                     Text(failure).foregroundStyle(.secondary)
-                    Button("重新读取") { store.load() }
+                    Button(L("重新读取")) { store.load() }
                 }
-                Section("恢复航班备份") {
+                Section(L("恢复航班备份")) {
                     ForEach(store.disk.snapshots(), id: \.self) { url in
                         Button(String(url.lastPathComponent.prefix(19))) { selected = url }
                     }
                 }
             }
-            .navigationTitle("读取数据失败")
-            .alert("用此备份恢复航班？", isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } }), presenting: selected) { url in
-                Button("恢复", role: .destructive) {
+            .navigationTitle(L("读取数据失败"))
+            .alert(L("用此备份恢复航班？"), isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } }), presenting: selected) { url in
+                Button(L("恢复"), role: .destructive) {
                     do { try store.recover(url) } catch { self.error = error.localizedDescription }
                 }
-                Button("取消", role: .cancel) {}
-            } message: { _ in Text("将保留当前文件的副本。") }
+                Button(L("取消"), role: .cancel) {}
+            } message: { _ in Text(L("将保留当前文件的副本。")) }
             .trouble($error)
         }
     }

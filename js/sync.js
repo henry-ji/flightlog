@@ -42,14 +42,14 @@ async function ghReq(path, opts = {}, timeoutMs = 25000) {
   try {
     return await fetch(GH_API + path, { ...opts, headers: { ...ghHeaders(), ...(opts.headers || {}) }, signal: ctl.signal });
   } catch (e) {
-    if (e && e.name === "AbortError") throw new Error("GitHub 连接超时（25 秒），请检查网络");
-    throw new Error("无法连接 GitHub（api.github.com），请检查网络");
+    if (e && e.name === "AbortError") throw new Error(tr("GitHub 连接超时（25 秒），请检查网络"));
+    throw new Error(tr("无法连接 GitHub（api.github.com），请检查网络"));
   } finally { clearTimeout(t); }
 }
 async function ghGetFile(name) {
   const r = await ghReq(`/repos/${gh.repo}/contents/${name}`);
   if (r.status === 404) return null;
-  if (!r.ok) throw new Error(`GitHub 读取失败（HTTP ${r.status}）`);
+  if (!r.ok) throw new Error(tr("GitHub 读取失败（HTTP {0}）", r.status));
   const j = await r.json();
   return { sha: j.sha, json: JSON.parse(b64ToText(j.content)) };
 }
@@ -58,7 +58,7 @@ async function ghPutFile(name, obj, sha) {
   if (sha) body.sha = sha;
   const r = await ghReq(`/repos/${gh.repo}/contents/${name}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (r.status === 409 || r.status === 422) { const e = new Error("conflict"); e.conflict = true; throw e; }
-  if (!r.ok) throw new Error(`GitHub 写入失败（HTTP ${r.status}）`);
+  if (!r.ok) throw new Error(tr("GitHub 写入失败（HTTP {0}）", r.status));
   return (await r.json()).content.sha;
 }
 
@@ -121,9 +121,9 @@ async function syncNow(reason) {
       const repoResp = await ghReq(`/repos/${gh.repo}`);
       if (repoResp.status === 404) {
         ghStatus.repoMissing = true;
-        throw new Error("仓库不存在：请先点「创建私有仓库」");
+        throw new Error(tr("仓库不存在：请先点「创建私有仓库」"));
       }
-      if (!repoResp.ok) throw new Error(`GitHub 仓库访问失败（HTTP ${repoResp.status}）`);
+      if (!repoResp.ok) throw new Error(tr("GitHub 仓库访问失败（HTTP {0}）", repoResp.status));
       ghStatus.repoMissing = false;
       const [rd, rs] = await Promise.all([ghGetFile(GH_FILES.data), ghGetFile(GH_FILES.settings)]);
       const local = statePayload(state);
@@ -156,12 +156,12 @@ async function syncNow(reason) {
       ghStatus.last = new Date().toISOString();
       ghStatus.pending = false;
       ghStatus.error = null;
-      if ((dataChanged || settingsChanged) && reason !== "boot") toast("同步完成：已合并其它设备的更新", "info");
+      if ((dataChanged || settingsChanged) && reason !== "boot") toast(tr("同步完成：已合并其它设备的更新"), "info");
       if (dataChanged || settingsChanged) renderAll();
       updateSyncUI();
       return;
     }
-    throw new Error("同步冲突重试次数用尽，请稍后重试");
+    throw new Error(tr("同步冲突重试次数用尽，请稍后重试"));
   } catch (e) {
     ghStatus.error = e.message || String(e);
     ghStatus.pending = true;
@@ -187,10 +187,10 @@ setInterval(() => {
 
 async function ghConnect(token) {
   gh.token = (token || "").trim();
-  if (!gh.token) throw new Error("请先粘贴 GitHub PAT");
+  if (!gh.token) throw new Error(tr("请先粘贴 GitHub PAT"));
   const r = await ghReq("/user");
-  if (r.status === 401 || r.status === 403) throw new Error("PAT 无效或已过期：请在 GitHub → Settings → Developer settings → Personal access tokens 新建（repo 权限）");
-  if (!r.ok) throw new Error(`GitHub 连接失败（HTTP ${r.status}）`);
+  if (r.status === 401 || r.status === 403) throw new Error(tr("PAT 无效或已过期：请在 GitHub → Settings → Developer settings → Personal access tokens 新建（repo 权限）"));
+  if (!r.ok) throw new Error(tr("GitHub 连接失败（HTTP {0}）", r.status));
   const u = await r.json();
   gh.owner = u.login;
   if (!gh.repo) gh.repo = `${u.login}/flightlog-data`;
@@ -202,9 +202,9 @@ async function ghConnect(token) {
 }
 async function ghCreateRepo() {
   const name = gh.repo.split("/")[1] || "flightlog-data";
-  const r = await ghReq("/user/repos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, private: true, description: "FlightLog 跨设备同步数据（私有）" }) });
-  if (r.status === 422) throw new Error("同名仓库已存在：请改用其它仓库名");
-  if (!r.ok) throw new Error(`创建仓库失败（HTTP ${r.status}）`);
+  const r = await ghReq("/user/repos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, private: true, description: tr("FlightLog 跨设备同步数据（私有）") }) });
+  if (r.status === 422) throw new Error(tr("同名仓库已存在：请改用其它仓库名"));
+  if (!r.ok) throw new Error(tr("创建仓库失败（HTTP {0}）", r.status));
   ghStatus.repoMissing = false;
   await ghSaveCfg();
   await syncNow("create");
@@ -219,11 +219,11 @@ function updateSyncUI() {
   if (!note) return;
   if (!gh.enabled) { note.className = "set-note"; note.textContent = ""; return; }
   note.className = "set-note show";
-  if (ghStatus.busy) { note.textContent = "正在同步…"; return; }
-  if (ghStatus.error) { note.className = "set-note show err"; note.textContent = "✕ " + ghStatus.error + (ghStatus.pending ? "（每 15 秒自动重试）" : ""); return; }
-  if (!gh.token || !gh.repo) { note.textContent = "粘贴 PAT 并点「连接」后启用同步。"; return; }
+  if (ghStatus.busy) { note.textContent = tr("正在同步…"); return; }
+  if (ghStatus.error) { note.className = "set-note show err"; note.textContent = "✕ " + ghStatus.error + (ghStatus.pending ? tr("（每 15 秒自动重试）") : ""); return; }
+  if (!gh.token || !gh.repo) { note.textContent = tr("粘贴 PAT 并点「连接」后启用同步。"); return; }
   note.className = "set-note show ok";
   note.textContent = ghStatus.last
-    ? `✓ 已同步 ${ghStatus.last.replace("T", " ").slice(0, 19)} · ${gh.repo}`
-    : `✓ 已启用 · ${gh.repo}（尚未同步）`;
+    ? tr("✓ 已同步 {0} · {1}", ghStatus.last.replace("T", " ").slice(0, 19), gh.repo)
+    : tr("✓ 已启用 · {0}（尚未同步）", gh.repo);
 }

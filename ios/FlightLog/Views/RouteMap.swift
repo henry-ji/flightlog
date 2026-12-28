@@ -68,7 +68,7 @@ private final class AirportDot: MKAnnotationView {
         annotation = pin
         label.text = pin.code
         displayPriority = featured ? .required : .defaultHigh
-        accessibilityLabel = "\(pin.title ?? pin.code)，\(pin.flights.count) 段航班"
+        accessibilityLabel = L("{0}，{1} 段航班", "\(pin.title ?? pin.code)", "\(pin.flights.count)")
         dot.backgroundColor = featured ? .systemOrange : UIColor(red: 0.025, green: 0.22, blue: 0.32, alpha: 1)
     }
 }
