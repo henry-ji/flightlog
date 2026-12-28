@@ -1,16 +1,28 @@
 # 航迹 FlightLog
 
-个人飞行日志桌面 / 移动客户端：把每一段航程记成人生航线上的一枚坐标。
+在离线地球上回看飞过的航线，用登机牌记录每一段旅程，按年查看飞行里程、时长和准点率。航班保存在本机，也可以通过自己的 GitHub 私有仓库在电脑和 iPhone 之间同步。
 
-航线地图 · 飞行日志 · 数据总结 · 跨设备同步 · 全本地数据
+[下载 v2.1.0](https://github.com/henry-ji/flightlog/releases/tag/v2.1.0) · [安装说明](#下载与安装) · [PC 版](#pc-版) · [iOS 版](#ios-版)
 
-![航线地图](docs/screenshot-map.png)
+## PC 版
+
+![PC 深色离线地球，按航司颜色显示跨洲航线](docs/screenshot-map.png)
+
+点击机场查看进出港记录，点击航线查看往返航班。侧栏打开时仍可拖动和缩放地图，点击侧栏外即可收起。
 
 | 飞行日志 | 数据总结 |
 | --- | --- |
-| ![飞行日志](docs/screenshot-log.png) | ![数据总结](docs/screenshot-stats.png) |
+| ![PC 飞行日志，按日期排列的航班和到达时间偏差](docs/screenshot-log.png) | ![PC 数据总结，展示总里程、年度航迹和国内外航段分布](docs/screenshot-stats.png) |
 
-> 截图为演示数据。
+## iOS 版
+
+| 离线地球 | 航线卡片 | 飞行日志 | 飞行总结 |
+| :---: | :---: | :---: | :---: |
+| ![iPhone 浅色离线地球](docs/screenshot-ios-map.png) | ![iPhone 深色地图上的京沪往返航班](docs/screenshot-ios-drawer.png) | ![iPhone 登机牌式飞行日志](docs/screenshot-ios-log.png) | ![iPhone 飞行里程、航线数量与年度趋势](docs/screenshot-ios-stats.png) |
+
+轻点航线打开半屏卡片，上滑展开。列表或详情滚到顶部后继续下拉，松手即可回到半屏。
+
+> 截图来自 FlightLog v2.1.0。两端使用同一组虚构的 34 段航班，点击图片可查看大图。
 
 ## 功能
 
@@ -23,7 +35,7 @@
 - **跨端兼容**。iOS 使用 SwiftUI 和 UIKit，macOS 使用 Electron，浏览器可配合本地服务运行。各端共用航班 JSON 格式和同步协议。
 - **本机备份**。航班记录原子写入本机磁盘，自动轮换保留最近 40 份备份。iOS 支持在设置里恢复历史版本、导入和导出 JSON、导出 Excel 行程。
 
-## iOS 原生版
+## iOS 操作与数据迁移
 
 底栏切换地图、日志和总结。地图默认显示离线地球，支持拖动旋转、捏合缩放、双击放大。轻点机场或航线查看关联航班，长按展开后的航司标签可单独显示该航司。底图菜单还提供 MapKit 的暗色航图、卫星影像和街道地图。
 
@@ -31,9 +43,9 @@
 
 原生版沿用旧版沙盒中的 `Application Support/FlightLog/`。升级前建议导出 JSON，尤其是更换签名或应用标识时。新安装可通过“设置 → 导入、导出与备份”恢复。网页缓存中的外观偏好不会迁移，首次运行默认跟随系统。
 
-## 下载与安装（v2.1.0）
+## 下载与安装
 
-见 [Releases](../../releases/latest)。
+见 [Releases](https://github.com/henry-ji/flightlog/releases/latest)。
 
 | 平台 | 附件 | 说明 |
 | --- | --- | --- |
@@ -53,6 +65,8 @@ ipa 未签名（个人免费开发者账号的签名包仅对已注册设备有�
 2. **Xcode 源码构建**。使用 Xcode 26 或更高版本打开 `ios/FlightLog.xcodeproj`，在 Signing & Capabilities 选择 Team，连接 iPhone 或 iPad 运行。
 
 ## 浏览器模式（PC）
+
+![PC 浅色离线地球与京沪航线侧栏，卡片显示时长、距离、机号和机型](docs/screenshot-drawer.png)
 
 点击地图上的机场，右侧液态玻璃侧栏会列出该机场的进出港航班。点击航线可查看两地之间的往返航班。两种列表都按时间从新到旧排列，遵循地图航司筛选，独立于日志搜索。地图和日志共用同一套航班详情卡片。点击航班查看详情，按 Esc 返回原列表位置，再按一次关闭侧栏。离线地球和三种在线底图均支持这一操作。
 
