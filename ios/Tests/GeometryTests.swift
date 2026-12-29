@@ -3,6 +3,43 @@ import simd
 @testable import FlightCore
 
 final class GeometryTests: XCTestCase {
+    func testContinuousCarrierBands() {
+        for globe in [true, false] {
+            for codes in [["CA"], ["CA", "MU"], ["MU", "CA", "MU", "NZ", "CA", "MU"], ["A", "B", "C", "D"]] {
+                let flights = codes.map { code -> Flight in
+                    var flight = Flight()
+                    flight.airline = code
+                    return flight
+                }
+                let bands = RouteGeometry.carrierBands(flights, globe: globe)
+                XCTAssertEqual(bands.count, Set(codes).count)
+                XCTAssertTrue(bands.first?.dash.isEmpty == true)
+                var start = Double(codes.filter { $0 == bands.first?.code }.count) / Double(codes.count)
+                for band in bands.dropFirst() {
+                    let period = band.dash.reduce(0, +)
+                    let share = Double(codes.filter { $0 == band.code }.count) / Double(codes.count)
+                    XCTAssertEqual(1 - band.phase / period, start, accuracy: 1e-8)
+                    XCTAssertEqual(band.dash[0] / period, share, accuracy: 1e-8)
+                    start += share
+                }
+                XCTAssertEqual(start, 1, accuracy: 1e-8)
+            }
+        }
+    }
+
+    func testMapScaleMatchesGlobeAtCenter() {
+        let size = CGSize(width: 430, height: 932)
+        let world = 268435456.0
+        for latitude in [0.0, 31.2, -60.0, 80.0] {
+            let camera = GlobeCamera(longitude: 179.999, latitude: latitude, zoom: 6)
+            let offset = 0.002
+            let east = GlobeCamera.vector(latitude, camera.longitude + offset - 360)
+            let pixels = simd_dot(east, camera.right) * GlobeCamera.phoneRadius(size) * camera.zoom
+            let units = GlobeCamera.mapUnitsPerPoint(latitude: latitude, radius: GlobeCamera.phoneRadius(size) * camera.zoom, world: world)
+            XCTAssertEqual(pixels * units, world * offset / 360, accuracy: 0.0001)
+        }
+    }
+
     func testPacificCrossing() {
         let east = Airport(code: "NAN", name: "Nadi", city: "", country: "", lat: -17.76, lon: 177.44, tz: .hours(12))
         let west = Airport(code: "APW", name: "Apia", city: "", country: "", lat: -13.83, lon: -172, tz: .hours(13))

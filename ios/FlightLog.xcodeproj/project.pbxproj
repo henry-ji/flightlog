@@ -7,59 +7,59 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		B20000000000000000000005 /* LandMask.png in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* LandMask.png */; };
-		B20000000000000000000003 /* Globe.metal.txt in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* Globe.metal.txt */; };
-		B20000000000000000000001 /* FlightGlobe.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000000 /* FlightGlobe.swift */; };
-		B10000000000000000000001 /* FlightStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000000 /* FlightStore.swift */; };
-		B10000000000000000000003 /* Catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* Catalog.json */; };
-		B10000000000000000000005 /* airlines in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* airlines */; };
-		B10000000000000000000007 /* Excel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* Excel.swift */; };
-		B10000000000000000000009 /* FlightBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* FlightBook.swift */; };
-		B1000000000000000000000B /* Insights.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000A /* Insights.swift */; };
-		B1000000000000000000000D /* Lookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000C /* Lookup.swift */; };
-		B1000000000000000000000F /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000E /* Models.swift */; };
-		B10000000000000000000011 /* RouteGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000010 /* RouteGeometry.swift */; };
-		B10000000000000000000013 /* Sync.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* Sync.swift */; };
-		B10000000000000000000015 /* CatalogEditors.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* CatalogEditors.swift */; };
-		B10000000000000000000017 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* Design.swift */; };
-		B10000000000000000000019 /* FlightEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000018 /* FlightEditor.swift */; };
-		B1000000000000000000001B /* FlightMapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001A /* FlightMapScreen.swift */; };
-		B1000000000000000000001D /* InsightsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001C /* InsightsScreen.swift */; };
-		B1000000000000000000001F /* LogScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001E /* LogScreen.swift */; };
-		B10000000000000000000021 /* RouteMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000020 /* RouteMap.swift */; };
-		B10000000000000000000023 /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000022 /* SettingsScreen.swift */; };
 		AA0000000000000000000012 /* FlightLogApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000011 /* FlightLogApp.swift */; };
 		AA0000000000000000000019 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000018 /* Assets.xcassets */; };
+		B10000000000000000000001 /* FlightStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000000 /* FlightStore.swift */; };
+		B10000000000000000000003 /* Catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* Catalog.json */; };
+		B10000000000000000000005 /* ../../vendor/airlines in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* ../../vendor/airlines */; };
+		B10000000000000000000007 /* Core/Excel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* Core/Excel.swift */; };
+		B10000000000000000000009 /* Core/FlightBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* Core/FlightBook.swift */; };
+		B1000000000000000000000B /* Core/Insights.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000A /* Core/Insights.swift */; };
+		B1000000000000000000000D /* Core/Lookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000C /* Core/Lookup.swift */; };
+		B1000000000000000000000F /* Core/Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000E /* Core/Models.swift */; };
+		B10000000000000000000011 /* Core/RouteGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000010 /* Core/RouteGeometry.swift */; };
+		B10000000000000000000013 /* Core/Sync.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* Core/Sync.swift */; };
+		B10000000000000000000015 /* Views/CatalogEditors.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* Views/CatalogEditors.swift */; };
+		B10000000000000000000017 /* Views/Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* Views/Design.swift */; };
+		B10000000000000000000019 /* Views/FlightEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000018 /* Views/FlightEditor.swift */; };
+		B1000000000000000000001B /* Views/FlightMapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001A /* Views/FlightMapScreen.swift */; };
+		B1000000000000000000001D /* Views/InsightsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001C /* Views/InsightsScreen.swift */; };
+		B1000000000000000000001F /* Views/LogScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001E /* Views/LogScreen.swift */; };
+		B10000000000000000000021 /* Views/RouteMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000020 /* Views/RouteMap.swift */; };
+		B10000000000000000000023 /* Views/SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000022 /* Views/SettingsScreen.swift */; };
+		B20000000000000000000001 /* Views/FlightGlobe.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000000 /* Views/FlightGlobe.swift */; };
+		B20000000000000000000003 /* Globe.metal.txt in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* Globe.metal.txt */; };
+		B20000000000000000000005 /* LandMask.png in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* LandMask.png */; };
 		C30000000000000000000003 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000000 /* Localizable.strings */; };
 		C30000000000000000000013 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000010 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		B20000000000000000000004 /* LandMask.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "LandMask.png"; sourceTree = "<group>"; };
-		B20000000000000000000002 /* Globe.metal.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Globe.metal.txt"; sourceTree = "<group>"; };
-		B20000000000000000000000 /* FlightGlobe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/FlightGlobe.swift"; sourceTree = "<group>"; };
-		B10000000000000000000000 /* FlightStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FlightStore.swift"; sourceTree = "<group>"; };
-		B10000000000000000000002 /* Catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Catalog.json"; sourceTree = "<group>"; };
-		B10000000000000000000004 /* airlines */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../vendor/airlines"; sourceTree = "<group>"; };
-		B10000000000000000000006 /* Excel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Core/Excel.swift"; sourceTree = "<group>"; };
-		B10000000000000000000008 /* FlightBook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Core/FlightBook.swift"; sourceTree = "<group>"; };
-		B1000000000000000000000A /* Insights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Core/Insights.swift"; sourceTree = "<group>"; };
-		B1000000000000000000000C /* Lookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Core/Lookup.swift"; sourceTree = "<group>"; };
-		B1000000000000000000000E /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Core/Models.swift"; sourceTree = "<group>"; };
-		B10000000000000000000010 /* RouteGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Core/RouteGeometry.swift"; sourceTree = "<group>"; };
-		B10000000000000000000012 /* Sync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Core/Sync.swift"; sourceTree = "<group>"; };
-		B10000000000000000000014 /* CatalogEditors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/CatalogEditors.swift"; sourceTree = "<group>"; };
-		B10000000000000000000016 /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/Design.swift"; sourceTree = "<group>"; };
-		B10000000000000000000018 /* FlightEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/FlightEditor.swift"; sourceTree = "<group>"; };
-		B1000000000000000000001A /* FlightMapScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/FlightMapScreen.swift"; sourceTree = "<group>"; };
-		B1000000000000000000001C /* InsightsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/InsightsScreen.swift"; sourceTree = "<group>"; };
-		B1000000000000000000001E /* LogScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/LogScreen.swift"; sourceTree = "<group>"; };
-		B10000000000000000000020 /* RouteMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/RouteMap.swift"; sourceTree = "<group>"; };
-		B10000000000000000000022 /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Views/SettingsScreen.swift"; sourceTree = "<group>"; };
 		AA0000000000000000000007 /* FlightLog.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FlightLog.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000011 /* FlightLogApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightLogApp.swift; sourceTree = "<group>"; };
 		AA0000000000000000000017 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0000000000000000000018 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B10000000000000000000000 /* FlightStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightStore.swift; sourceTree = "<group>"; };
+		B10000000000000000000002 /* Catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Catalog.json; sourceTree = "<group>"; };
+		B10000000000000000000004 /* ../../vendor/airlines */ = {isa = PBXFileReference; lastKnownFileType = folder; path = ../../vendor/airlines; sourceTree = "<group>"; };
+		B10000000000000000000006 /* Core/Excel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core/Excel.swift; sourceTree = "<group>"; };
+		B10000000000000000000008 /* Core/FlightBook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core/FlightBook.swift; sourceTree = "<group>"; };
+		B1000000000000000000000A /* Core/Insights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core/Insights.swift; sourceTree = "<group>"; };
+		B1000000000000000000000C /* Core/Lookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core/Lookup.swift; sourceTree = "<group>"; };
+		B1000000000000000000000E /* Core/Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core/Models.swift; sourceTree = "<group>"; };
+		B10000000000000000000010 /* Core/RouteGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core/RouteGeometry.swift; sourceTree = "<group>"; };
+		B10000000000000000000012 /* Core/Sync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core/Sync.swift; sourceTree = "<group>"; };
+		B10000000000000000000014 /* Views/CatalogEditors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/CatalogEditors.swift; sourceTree = "<group>"; };
+		B10000000000000000000016 /* Views/Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Design.swift; sourceTree = "<group>"; };
+		B10000000000000000000018 /* Views/FlightEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/FlightEditor.swift; sourceTree = "<group>"; };
+		B1000000000000000000001A /* Views/FlightMapScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/FlightMapScreen.swift; sourceTree = "<group>"; };
+		B1000000000000000000001C /* Views/InsightsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/InsightsScreen.swift; sourceTree = "<group>"; };
+		B1000000000000000000001E /* Views/LogScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/LogScreen.swift; sourceTree = "<group>"; };
+		B10000000000000000000020 /* Views/RouteMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/RouteMap.swift; sourceTree = "<group>"; };
+		B10000000000000000000022 /* Views/SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/SettingsScreen.swift; sourceTree = "<group>"; };
+		B20000000000000000000000 /* Views/FlightGlobe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/FlightGlobe.swift; sourceTree = "<group>"; };
+		B20000000000000000000002 /* Globe.metal.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Globe.metal.txt; sourceTree = "<group>"; };
+		B20000000000000000000004 /* LandMask.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = LandMask.png; sourceTree = "<group>"; };
 		C30000000000000000000001 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		C30000000000000000000002 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		C30000000000000000000011 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -75,20 +75,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
-
-		C30000000000000000000000 /* Localizable.strings */ = {
-			isa = PBXVariantGroup;
-			children = (C30000000000000000000001 /* en */, C30000000000000000000002 /* zh-Hans */);
-			name = Localizable.strings;
-			sourceTree = "<group>";
-		};
-
-		C30000000000000000000010 /* InfoPlist.strings */ = {
-			isa = PBXVariantGroup;
-			children = (C30000000000000000000011 /* en */, C30000000000000000000012 /* zh-Hans */);
-			name = InfoPlist.strings;
-			sourceTree = "<group>";
-		};
 
 /* Begin PBXGroup section */
 		AA0000000000000000000002 = {
@@ -113,25 +99,25 @@
 				AA0000000000000000000011 /* FlightLogApp.swift */,
 				B20000000000000000000004 /* LandMask.png */,
 				B20000000000000000000002 /* Globe.metal.txt */,
-				B20000000000000000000000 /* FlightGlobe.swift */,
+				B20000000000000000000000 /* Views/FlightGlobe.swift */,
 				B10000000000000000000000 /* FlightStore.swift */,
 				B10000000000000000000002 /* Catalog.json */,
-				B10000000000000000000004 /* airlines */,
-				B10000000000000000000006 /* Excel.swift */,
-				B10000000000000000000008 /* FlightBook.swift */,
-				B1000000000000000000000A /* Insights.swift */,
-				B1000000000000000000000C /* Lookup.swift */,
-				B1000000000000000000000E /* Models.swift */,
-				B10000000000000000000010 /* RouteGeometry.swift */,
-				B10000000000000000000012 /* Sync.swift */,
-				B10000000000000000000014 /* CatalogEditors.swift */,
-				B10000000000000000000016 /* Design.swift */,
-				B10000000000000000000018 /* FlightEditor.swift */,
-				B1000000000000000000001A /* FlightMapScreen.swift */,
-				B1000000000000000000001C /* InsightsScreen.swift */,
-				B1000000000000000000001E /* LogScreen.swift */,
-				B10000000000000000000020 /* RouteMap.swift */,
-				B10000000000000000000022 /* SettingsScreen.swift */,
+				B10000000000000000000004 /* ../../vendor/airlines */,
+				B10000000000000000000006 /* Core/Excel.swift */,
+				B10000000000000000000008 /* Core/FlightBook.swift */,
+				B1000000000000000000000A /* Core/Insights.swift */,
+				B1000000000000000000000C /* Core/Lookup.swift */,
+				B1000000000000000000000E /* Core/Models.swift */,
+				B10000000000000000000010 /* Core/RouteGeometry.swift */,
+				B10000000000000000000012 /* Core/Sync.swift */,
+				B10000000000000000000014 /* Views/CatalogEditors.swift */,
+				B10000000000000000000016 /* Views/Design.swift */,
+				B10000000000000000000018 /* Views/FlightEditor.swift */,
+				B1000000000000000000001A /* Views/FlightMapScreen.swift */,
+				B1000000000000000000001C /* Views/InsightsScreen.swift */,
+				B1000000000000000000001E /* Views/LogScreen.swift */,
+				B10000000000000000000020 /* Views/RouteMap.swift */,
+				B10000000000000000000022 /* Views/SettingsScreen.swift */,
 				C30000000000000000000000 /* Localizable.strings */,
 				C30000000000000000000010 /* InfoPlist.strings */,
 				AA0000000000000000000017 /* Info.plist */,
@@ -205,7 +191,7 @@
 				B20000000000000000000005 /* LandMask.png in Resources */,
 				B20000000000000000000003 /* Globe.metal.txt in Resources */,
 				B10000000000000000000003 /* Catalog.json in Resources */,
-				B10000000000000000000005 /* airlines in Resources */,
+				B10000000000000000000005 /* ../../vendor/airlines in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -217,27 +203,48 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000000000000000000012 /* FlightLogApp.swift in Sources */,
-				B20000000000000000000001 /* FlightGlobe.swift in Sources */,
+				B20000000000000000000001 /* Views/FlightGlobe.swift in Sources */,
 				B10000000000000000000001 /* FlightStore.swift in Sources */,
-				B10000000000000000000007 /* Excel.swift in Sources */,
-				B10000000000000000000009 /* FlightBook.swift in Sources */,
-				B1000000000000000000000B /* Insights.swift in Sources */,
-				B1000000000000000000000D /* Lookup.swift in Sources */,
-				B1000000000000000000000F /* Models.swift in Sources */,
-				B10000000000000000000011 /* RouteGeometry.swift in Sources */,
-				B10000000000000000000013 /* Sync.swift in Sources */,
-				B10000000000000000000015 /* CatalogEditors.swift in Sources */,
-				B10000000000000000000017 /* Design.swift in Sources */,
-				B10000000000000000000019 /* FlightEditor.swift in Sources */,
-				B1000000000000000000001B /* FlightMapScreen.swift in Sources */,
-				B1000000000000000000001D /* InsightsScreen.swift in Sources */,
-				B1000000000000000000001F /* LogScreen.swift in Sources */,
-				B10000000000000000000021 /* RouteMap.swift in Sources */,
-				B10000000000000000000023 /* SettingsScreen.swift in Sources */,
+				B10000000000000000000007 /* Core/Excel.swift in Sources */,
+				B10000000000000000000009 /* Core/FlightBook.swift in Sources */,
+				B1000000000000000000000B /* Core/Insights.swift in Sources */,
+				B1000000000000000000000D /* Core/Lookup.swift in Sources */,
+				B1000000000000000000000F /* Core/Models.swift in Sources */,
+				B10000000000000000000011 /* Core/RouteGeometry.swift in Sources */,
+				B10000000000000000000013 /* Core/Sync.swift in Sources */,
+				B10000000000000000000015 /* Views/CatalogEditors.swift in Sources */,
+				B10000000000000000000017 /* Views/Design.swift in Sources */,
+				B10000000000000000000019 /* Views/FlightEditor.swift in Sources */,
+				B1000000000000000000001B /* Views/FlightMapScreen.swift in Sources */,
+				B1000000000000000000001D /* Views/InsightsScreen.swift in Sources */,
+				B1000000000000000000001F /* Views/LogScreen.swift in Sources */,
+				B10000000000000000000021 /* Views/RouteMap.swift in Sources */,
+				B10000000000000000000023 /* Views/SettingsScreen.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		C30000000000000000000000 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				C30000000000000000000001 /* en */,
+				C30000000000000000000002 /* zh-Hans */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		C30000000000000000000010 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				C30000000000000000000011 /* en */,
+				C30000000000000000000012 /* zh-Hans */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		AA000000000000000000000D /* Debug */ = {
@@ -289,18 +296,26 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = 384VU7DL9Y;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = FlightLog/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = "$(RECOMMENDED_IPHONEOS_DEPLOYMENT_TARGET)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2.0;
+				MARKETING_VERSION = 2.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.henryji.flightlog;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -313,19 +328,27 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = 384VU7DL9Y;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = FlightLog/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = "$(RECOMMENDED_IPHONEOS_DEPLOYMENT_TARGET)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2.0;
+				MARKETING_VERSION = 2.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.henryji.flightlog;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
+				REGISTER_APP_GROUPS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

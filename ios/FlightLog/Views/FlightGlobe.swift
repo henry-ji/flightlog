@@ -3,7 +3,7 @@ import SwiftUI
 import simd
 
 // Compile the shader and load the geographic texture once, off the main thread.
-private struct EarthResources {
+struct EarthResources {
     let pipeline: MTLRenderPipelineState
     let texture: MTLTexture
 
@@ -27,7 +27,7 @@ private struct EarthResources {
 }
 
 /// A static Metal background between gestures. Flight artwork and touch targets stay native UIKit.
-private final class EarthSurface: MTKView {
+final class EarthSurface: MTKView {
     private struct Uniforms {
         let viewport, right, up, front, quality: SIMD4<Float>
     }
@@ -44,11 +44,19 @@ private final class EarthSurface: MTKView {
         self.interactive = interactive
         // Zoomed in, the costly terrain shader fills the viewport. Render only its
         // background at a lower scale in motion; UIKit routes and labels stay sharp.
+        #if os(macOS)
+        let native = window?.backingScaleFactor ?? 2
+        #else
         let native = max(1, traitCollection.displayScale)
+        #endif
         let scale = interactive ? min(native, camera.zoom >= 4 ? 1 : 1.5) : native
         let size = CGSize(width: ceil(bounds.width * scale), height: ceil(bounds.height * scale))
         if drawableSize != size { drawableSize = size }
+        #if os(macOS)
+        needsDisplay = true
+        #else
         setNeedsDisplay()
+        #endif
     }
 
     func prepare(_ resources: EarthResources) throws {
@@ -56,7 +64,9 @@ private final class EarthSurface: MTKView {
         enableSetNeedsDisplay = true
         autoResizeDrawable = false
         presentsWithTransaction = true
+        #if os(iOS)
         isUserInteractionEnabled = false
+        #endif
         colorPixelFormat = .bgra8Unorm
         device = resources.pipeline.device
         queue = device?.makeCommandQueue()
@@ -87,7 +97,112 @@ private final class EarthSurface: MTKView {
     }
 }
 
+struct GlowPainter {
+    let lights: RouteLights
+    let pixels: [CGPoint?]
+
+    func point(at fraction: Double) -> CGPoint? {
+        guard pixels.count > 1, (0...1).contains(fraction) else { return nil }
+        let cursor = fraction * Double(pixels.count - 1)
+        let i = min(Int(cursor), pixels.count - 2)
+        guard let a = pixels[i], let b = pixels[i + 1] else { return nil }
+        let u = cursor - Double(i)
+        return CGPoint(x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u)
+    }
+
+    func glow(_ ctx: inout GraphicsContext, elapsed: Double) {
+        for (head, direction) in lights.positions(at: elapsed) {
+            guard let p = point(at: head) else { continue }
+            var light = ctx
+            light.opacity = min(1, min(head, 1 - head) * 20)
+            // Limit the luminous tail on long tracks and follow the projected curve.
+            let available = direction > 0 ? head : 1 - head
+            let probe = min(available, 0.01)
+            let q = point(at: head - direction * probe) ?? p
+            let length = min(available, 0.105, 46 * probe / max(0.001, hypot(p.x - q.x, p.y - q.y)))
+            var trail = Path()
+            trail.move(to: p)
+            var tail = p
+            for step in 1...12 {
+                guard let sample = point(at: head - direction * length * Double(step) / 12) else { break }
+                trail.addLine(to: sample)
+                tail = sample
+            }
+            guard p != tail else { continue }
+            light.stroke(
+                trail,
+                with: .linearGradient(
+                    Gradient(colors: [.white.opacity(0.93), .white.opacity(0)]), startPoint: p, endPoint: tail),
+                style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            light.fill(
+                Path(ellipseIn: CGRect(x: p.x - 8, y: p.y - 8, width: 16, height: 16)),
+                with: .radialGradient(
+                    Gradient(colors: [.white, .white.opacity(0.4), .white.opacity(0)]), center: p, startRadius: 1,
+                    endRadius: 8))
+        }
+    }
+}
+
+#if os(iOS)
+struct RouteGlow: View {
+    let launch: Date
+    let lights: RouteLights
+    let pixels: [CGPoint?]
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 60)) { tick in
+            Canvas { ctx, _ in
+                GlowPainter(lights: lights, pixels: pixels).glow(&ctx, elapsed: tick.date.timeIntervalSince(launch))
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+}
+
+// Update the projected path only when the camera changes. TimelineView animates
+// independently of the Metal surface and the static route layer.
+final class RouteGlowOverlay {
+    private final class Projection: ObservableObject {
+        @Published var pixels: [CGPoint?] = []
+    }
+    private struct Content: View {
+        @ObservedObject var path: Projection
+        let lights: RouteLights
+        let launch: Date
+        var body: some View {
+            if !path.pixels.isEmpty {
+                RouteGlow(launch: launch, lights: lights, pixels: path.pixels)
+            }
+        }
+    }
+    private let path = Projection()
+    private var view: UIView?
+
+    func clear() {
+        view?.removeFromSuperview()
+        view = nil
+        path.pixels = []
+    }
+
+    @MainActor func install(in parent: UIView, focus: FlightNavigation.Focus, flights: [Flight]) {
+        clear()
+        let content = Content(path: path, lights: focus.lights(for: flights), launch: focus.launch)
+        let overlay = UIHostingConfiguration { content.ignoresSafeArea() }.margins(.all, 0).makeContentView()
+        overlay.backgroundColor = .clear
+        overlay.isUserInteractionEnabled = false
+        overlay.frame = parent.bounds
+        overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        parent.addSubview(overlay)
+        view = overlay
+    }
+
+    func project(_ points: [CGPoint?]) {
+        if view != nil { path.pixels = points }
+    }
+}
+
 struct FlightGlobe: UIViewRepresentable {
+    let viewport: MapViewport
     let book: FlightBook
     let catalog: Catalog
     let hidden: Set<String>
@@ -98,6 +213,8 @@ struct FlightGlobe: UIViewRepresentable {
 
     func makeUIView(context: Context) -> GlobeView {
         let globe = GlobeView()
+        viewport.globe = globe
+        globe.restore(viewport.camera)
         globe.prepare(onFailure: onFailure)
         return globe
     }
@@ -144,7 +261,6 @@ private struct SegmentInk {
     let strokes: [InkStroke]
     let points: [SIMD3<Double>]
     let envelope: RouteEnvelope
-    let direction: Flight
     let featured: Bool
     let flights: [Flight]
 }
@@ -174,7 +290,16 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
     private var current: FlightGlobe?
     private let earth = EarthSurface(frame: .zero, device: MTLCreateSystemDefaultDevice())
     private let ink = InkView()
-    private var camera = GlobeCamera()
+    private let glow = RouteGlowOverlay()
+    private(set) var camera = GlobeCamera()
+    private var restoring = false
+
+    func restore(_ saved: GlobeCamera?) {
+        guard let saved else { return }
+        camera = saved
+        restoring = true
+    }
+
     private var routes: [SegmentInk] = []
     private var airports: [(code: String, position: SIMD3<Double>, flights: [Flight])] = []
     private var displayedRoutes: [ScreenRoute] = []
@@ -193,13 +318,8 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
     private var isTrackingGesture: Bool { panning || pinching }
     private var lastPaintWasInteractive = false
     private var began: CFTimeInterval = 0
-    private var progress = 1.0
-    private var flyover = false
     private var movingDuration: Double = 0
-    private var radius: CGFloat { min(bounds.width, bounds.height) * 0.445 * camera.zoom }
-    private var plane: UIImage? = UIImage(systemName: "airplane", withConfiguration:
-        UIImage.SymbolConfiguration(pointSize: 16, weight: .bold))?.withTintColor(.white, renderingMode: .alwaysOriginal)
-
+    private var radius: CGFloat { GlobeCamera.phoneRadius(bounds.size) * camera.zoom }
     func prepare(onFailure: @escaping () -> Void) {
         setup = Task { [weak self] in
             do {
@@ -230,6 +350,7 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
     }
 
     func teardown() {
+        glow.clear()
         setup?.cancel()
         stopGestureFrames()
         pause()
@@ -270,27 +391,26 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
             let f = highlighted ? selected ?? first : first
             guard let a = input.catalog.airports[f.dep], let b = input.catalog.airports[f.arr] else { return nil }
             let arc = RouteGeometry.arc(from: a, to: b).map { GlobeCamera.vector($0.lat, $0.lon) }
-            let carriers = FlightGroup.ranked(group.flights, by: \.airline)
-            let period = max(44, CGFloat(carriers.count) * 17)
-            var offset: CGFloat = 0
-            let strokes = carriers.map { airline -> InkStroke in
-                let carrier = input.catalog.carrier(airline.id)
-                let portion = period * CGFloat(airline.count) / CGFloat(group.count)
-                let dash = carriers.count > 1 ? [portion, period - portion] : []
+            let bands = RouteGeometry.carrierBands(group.flights, globe: true)
+            let strokes = bands.map { band -> InkStroke in
+                let carrier = input.catalog.carrier(band.code)
                 let tint = UIColor(carrier.tint).cgColor
-                defer { offset += portion }
                 return InkStroke(tint: tint, second: carrier.color2 == nil ? nil : UIColor(carrier.second).cgColor,
-                                 shadow: tint.copy(alpha: 0.64), dash: dash, phase: -offset)
+                                 shadow: tint.copy(alpha: 0.64), dash: band.dash, phase: band.phase)
             }
-            return SegmentInk(strokes: strokes, points: arc, envelope: RouteEnvelope(arc), direction: f,
+            return SegmentInk(strokes: strokes, points: arc, envelope: RouteEnvelope(arc),
                               featured: highlighted, flights: group.flights)
         }
         .sorted { !$0.featured && $1.featured }
-        needsFit = !fitted || wasEmpty || old?.focus != input.focus ||
+        glow.clear()
+        if !input.reduced, let focus = input.focus, let route = routes.first(where: \.featured) {
+            glow.install(in: self, focus: focus, flights: route.flights)
+        }
+        needsFit = !fitted || wasEmpty || (old?.focus != input.focus && input.focus != nil) ||
             old?.book.flights.isEmpty != input.book.flights.isEmpty ||
             (!manuallyPositioned && (old?.book.flights != input.book.flights || old?.hidden != input.hidden))
         if needsFit { setNeedsLayout() }
-        else { animate(to: camera, duration: 0, trace: old?.hidden != input.hidden) }
+        else { animate(to: camera, duration: 0) }
     }
 
     override func layoutSubviews() {
@@ -299,7 +419,13 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
         earth.frame = bounds
         ink.frame = bounds
         guard bounds.width > 0, bounds.height > 0 else { return }
-        if needsFit || (!manuallyPositioned && fitSize != bounds.size) {
+        if restoring {
+            restoring = false
+            needsFit = false
+            fitted = true
+            fitSize = bounds.size
+            paint(interactive: false)
+        } else if needsFit || (!manuallyPositioned && fitSize != bounds.size) {
             needsFit = false
             fitSize = bounds.size
             manuallyPositioned = false
@@ -308,7 +434,7 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
             let aspect = Double(bounds.width / bounds.height)
             let destination = GlobeCamera.fit(points, aspect: aspect, focused: focused != nil)
             if !fitted { camera = GlobeCamera(longitude: destination.longitude - 22, latitude: destination.latitude - 6) }
-            animate(to: destination, duration: fitted ? 0.78 : 1.1, trace: true)
+            animate(to: destination, duration: fitted ? 0.78 : 1.1)
             fitted = true
         } else { paint(interactive: isTrackingGesture) }
     }
@@ -349,14 +475,12 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
     func pause() {
         clock?.invalidate()
         clock = nil
-        progress = 1
-        flyover = false
     }
 
-    private func animate(to end: GlobeCamera, duration: Double, trace: Bool) {
+    private func animate(to end: GlobeCamera, duration: Double) {
         pause()
         gestureClock?.isPaused = true
-        if current?.reduced != false || window == nil || (duration == 0 && !trace) {
+        if current?.reduced != false || window == nil || duration == 0 {
             camera = end
             paint(interactive: isTrackingGesture)
             return
@@ -364,12 +488,7 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
         start = camera
         target = end
         movingDuration = duration
-        flyover = trace && !routes.isEmpty
-        progress = flyover ? 0 : 1
-        // The camera can stay still while a filter changes the visible routes. Reproject
-        // before the first tick so drawing and hit-testing use the new flight set.
-        paint(interactive: duration > 0)
-        if duration == 0 && !flyover { return }
+        paint(interactive: true)
         began = CACurrentMediaTime()
         let display = CADisplayLink(target: self, selector: #selector(tick))
         display.preferredFramesPerSecond = 60
@@ -383,8 +502,7 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
         let motion = t * t * (3 - 2 * t)
         let old = camera
         camera = start.toward(target, at: motion)
-        progress = flyover ? min(1, max(0, (elapsed - movingDuration * 0.5) / 2.35)) : 1
-        if t == 1 && progress == 1 { pause() }
+        if t == 1 { pause() }
         if t < 1 || lastPaintWasInteractive || old.longitude != camera.longitude || old.latitude != camera.latitude || old.zoom != camera.zoom {
             paint(interactive: t < 1)
         } else { ink.setNeedsDisplay() }
@@ -402,6 +520,9 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
         let margin: CGFloat = 16 // Include both stroke and its glow near screen edges.
         let halfWidth = Double((bounds.width * 0.5 + margin) / r)
         let halfHeight = Double((bounds.height * 0.5 + margin) / r)
+        if current?.reduced == false, current?.focus != nil, let route = routes.first(where: \.featured) {
+            glow.project(route.points.map { simd_dot(z, $0) > 0 ? project($0) : nil })
+        }
         displayedRoutes = routes.compactMap { route in
             let horizontal = route.envelope.range(along: x)
             let vertical = route.envelope.range(along: y)
@@ -461,11 +582,19 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
     fileprivate func drawRoutes(_ context: CGContext) {
         guard current != nil else { return }
         context.setLineCap(.round)
-        let mainRoute = displayedRoutes.firstIndex(where: { $0.ink.featured }) ?? 0
-        for (i, line) in displayedRoutes.enumerated() {
+        for line in displayedRoutes {
             let width: CGFloat = line.ink.featured ? 3.2 : 2.05
             context.saveGState()
-            for stroke in line.ink.strokes {
+            let strokes = line.ink.strokes
+            let paired = strokes.contains { $0.second != nil }
+            context.setLineDash(phase: 0, lengths: [])
+            if strokes.count > 1 {
+                context.setStrokeColor(UIColor.label.resolvedColor(with: traitCollection).withAlphaComponent(0.45).cgColor)
+                context.setLineWidth((paired ? width + 2 : width) + 1.6)
+                context.addPath(line.path)
+                context.strokePath()
+            }
+            for stroke in strokes {
                 if !stroke.dash.isEmpty { context.setLineDash(phase: stroke.phase, lengths: stroke.dash) }
                 // Shadows need temporary backing stores and blurry edges add little
                 // during motion, particularly when a close-up route spans the viewport.
@@ -473,7 +602,7 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
                     context.setShadow(offset: .zero, blur: 7, color: stroke.shadow)
                 }
                 context.setStrokeColor(stroke.tint)
-                context.setLineWidth(stroke.second == nil ? width : width + 2)
+                context.setLineWidth(paired ? width + 2 : width)
                 context.addPath(line.path)
                 context.strokePath()
                 if let second = stroke.second {
@@ -484,24 +613,10 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
                 }
             }
             context.restoreGState()
-            if flyover && i == mainRoute { drawPlane(on: line.samples, context: context) }
         }
         for pin in displayedAirports {
             let p = pin.point
             let circle = CGRect(x: p.x - 3.5, y: p.y - 3.5, width: 7, height: 7)
-            if flyover, displayedRoutes.indices.contains(mainRoute) {
-                let route = displayedRoutes[mainRoute]
-                let takeoff = pin.code == route.ink.direction.dep
-                if takeoff || pin.code == route.ink.direction.arr {
-                    let t = (takeoff ? progress : 1 - progress) * 3
-                    if t < 1 {
-                        let size = 3 + t * 14
-                        context.setLineWidth(1.5)
-                        context.setStrokeColor(UIColor.white.withAlphaComponent(0.8 * (1 - t)).cgColor)
-                        context.strokeEllipse(in: circle.insetBy(dx: -size, dy: -size))
-                    }
-                }
-            }
             context.setFillColor(UIColor.black.withAlphaComponent(0.38).cgColor)
             context.fillEllipse(in: circle.insetBy(dx: -2, dy: -2))
             context.setFillColor(UIColor.white.cgColor)
@@ -522,35 +637,6 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
             let size = (pin.code as NSString).size(withAttributes: attributes)
             (pin.code as NSString).draw(at: CGPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2), withAttributes: attributes)
         }
-    }
-
-    private func drawPlane(on points: [CGPoint], context: CGContext) {
-        guard let plane, points.count >= 2 else { return }
-        let t = progress * Double(points.count - 1)
-        let index = min(Int(t), points.count - 2)
-        let a = points[index], b = points[index + 1], fraction = t - Double(index)
-        let angle = atan2(b.y - a.y, b.x - a.x)
-        let p = CGPoint(x: a.x + (b.x - a.x) * fraction, y: a.y + (b.y - a.y) * fraction)
-        // Short luminous wake, with length proportional to the route on screen.
-        context.saveGState()
-        context.setShadow(offset: .zero, blur: 6, color: UIColor.cyan.cgColor)
-        context.setLineWidth(2.6)
-        let trail = max(3, points.count / 7)
-        for j in max(0, index - trail)...index {
-            let fade = 1 - Double(index - j) / Double(trail)
-            context.setStrokeColor(UIColor.white.withAlphaComponent(fade * min(1, (1 - progress) * 8)).cgColor)
-            context.move(to: points[j])
-            context.addLine(to: j == index ? p : points[j + 1])
-            context.strokePath()
-        }
-        context.restoreGState()
-        context.saveGState()
-        context.translateBy(x: p.x, y: p.y)
-        context.rotate(by: angle)
-        context.setAlpha(min(1, min(progress, 1 - progress) * 10))
-        context.setShadow(offset: .zero, blur: 5, color: UIColor.black.cgColor)
-        plane.draw(in: CGRect(x: -11, y: -10, width: 22, height: 20))
-        context.restoreGState()
     }
 
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
@@ -574,6 +660,7 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
             }
         }
         if let hit { current?.onSelect(hit.ink.flights, hit.ink.flights.first?.route ?? L("航线")) }
+        else if current?.focus != nil { current?.onSelect([], "") }
     }
 
     @objc private func drag(_ gesture: UIPanGestureRecognizer) {
@@ -594,7 +681,7 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
             var end = camera
             end.longitude -= min(50, max(-50, v.x * gain * 0.13))
             end.latitude = min(89.9, max(-89.9, end.latitude + v.y * gain * 0.11))
-            animate(to: end, duration: 0.44, trace: false)
+            animate(to: end, duration: 0.44)
         } else { scheduleGestureFrame() }
     }
 
@@ -622,10 +709,12 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
             next.latitude = asin(max(-1, min(1, world.z))) * 180 / .pi
             next.zoom = min(110, camera.zoom * 2.1)
         }
-        animate(to: next, duration: 0.48, trace: false)
+        animate(to: next, duration: 0.48)
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         gestureRecognizer is UIPinchGestureRecognizer || other is UIPinchGestureRecognizer
     }
 }
+
+#endif

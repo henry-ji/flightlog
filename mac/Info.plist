@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.henryji.flightlog.native</string>
+<key>CFBundleName</key><string>FlightLog</string>
+<key>CFBundleExecutable</key><string>FlightLog</string>
+<key>CFBundleIconFile</key><string>FlightLog</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleShortVersionString</key><string>2.2.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+</dict></plist>

@@ -14,6 +14,75 @@ enum MapTheme: String, CaseIterable, Identifiable {
     }
 }
 
+// Read the live camera before SwiftUI replaces the outgoing renderer.
+@MainActor final class MapViewport {
+    weak var globe: GlobeView?
+    weak var map: MKMapView?
+    private(set) var camera: GlobeCamera?
+    private(set) var rect: MKMapRect?
+    private var mapSize = CGSize.zero
+
+    // Sample the actual screen center and local scale, including MapKit's camera insets.
+    static func screenRect(_ map: MKMapView) -> MKMapRect? {
+        let bounds = map.bounds
+        let mid = CGPoint(x: bounds.midX, y: bounds.midY)
+        let center = MKMapPoint(map.convert(mid, toCoordinateFrom: map))
+        let delta = min(32, bounds.width / 4)
+        guard delta > 0, bounds.height > 0 else { return nil }
+        let east = MKMapPoint(map.convert(CGPoint(x: mid.x + delta, y: mid.y), toCoordinateFrom: map))
+        let units = (east.x - center.x).remainder(dividingBy: MKMapSize.world.width) / delta
+        guard units.isFinite, units > 0, center.y.isFinite else { return nil }
+        let width = bounds.width * units, height = bounds.height * units
+        return MKMapRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
+    }
+
+    static func restore(_ target: MKMapRect, on map: MKMapView) {
+        map.setVisibleMapRect(target, edgePadding: .zero, animated: false)
+        guard let actual = screenRect(map) else { return }
+        let factor = target.width / actual.width
+        let dx = (target.midX - actual.midX).remainder(dividingBy: MKMapSize.world.width)
+        let dy = target.midY - actual.midY
+        let tolerance = actual.width / map.bounds.width * 0.5
+        guard abs(dx) > tolerance || abs(dy) > tolerance || abs(target.width - actual.width) > tolerance else { return }
+        let width = target.width * factor, height = target.height * factor
+        let adjusted = MKMapRect(x: target.midX + dx * factor - width / 2,
+                                 y: target.midY + dy * factor - height / 2,
+                                 width: width, height: height)
+        map.setVisibleMapRect(adjusted, edgePadding: .zero, animated: false)
+    }
+
+    func capture(from theme: MapTheme) {
+        if theme == .globe {
+            guard let globe, globe.bounds.width > 0, globe.bounds.height > 0 else { return }
+            let current = globe.camera
+            // Keep the exact MapKit zoom on a round trip beyond the globe's zoom limits.
+            if let camera, camera.longitude == current.longitude, camera.latitude == current.latitude,
+               camera.zoom == current.zoom, mapSize == globe.bounds.size { return }
+            camera = current
+            mapSize = globe.bounds.size
+            let lat = min(85.05112878, max(-85.05112878, current.latitude))
+            let center = MKMapPoint(CLLocationCoordinate2D(
+                latitude: lat, longitude: current.longitude.remainder(dividingBy: 360)))
+            let units = GlobeCamera.mapUnitsPerPoint(latitude: lat,
+                radius: GlobeCamera.phoneRadius(mapSize) * current.zoom, world: MKMapSize.world.width)
+            rect = MKMapRect(x: center.x - mapSize.width * units / 2,
+                             y: center.y - mapSize.height * units / 2,
+                             width: mapSize.width * units, height: mapSize.height * units)
+        } else {
+            guard let map, let visible = Self.screenRect(map) else { return }
+            mapSize = map.bounds.size
+            rect = visible
+            let world = MKMapSize.world.width
+            let x = visible.midX - floor(visible.midX / world) * world
+            let center = MKMapPoint(x: x, y: visible.midY).coordinate
+            let scale = GlobeCamera.mapUnitsPerPoint(latitude: center.latitude,
+                radius: GlobeCamera.phoneRadius(mapSize), world: world)
+            camera = GlobeCamera(longitude: center.longitude, latitude: center.latitude,
+                                 zoom: min(110, max(0.72, scale * mapSize.width / visible.width)))
+        }
+    }
+}
+
 struct FlightMapScreen: View {
     @EnvironmentObject private var store: FlightStore
     @EnvironmentObject private var navigation: FlightNavigation
@@ -21,6 +90,7 @@ struct FlightMapScreen: View {
     @Environment(\.verticalSizeClass) private var height
     @Environment(\.colorScheme) private var scheme
     @AppStorage("map.style") private var theme = MapTheme.globe
+    @State private var viewport = MapViewport()
     @State private var expanded = false
     @State private var topBarBottom: CGFloat = 0
     private static let layoutSpace = "flightlog-map-layout"
@@ -29,15 +99,15 @@ struct FlightMapScreen: View {
         let routeVisible = navigation.mapRoute != nil
         ZStack {
             if theme == .globe {
-                FlightGlobe(book: store.book, catalog: store.catalog, hidden: navigation.hidden, focus: navigation.focus,
-                            reduced: reduced, onSelect: { navigation.open($0, title: $1) },
+                FlightGlobe(viewport: viewport, book: store.book, catalog: store.catalog, hidden: navigation.hidden, focus: navigation.focus,
+                            reduced: reduced, onSelect: { navigation.selectMapItem($0, title: $1) },
                             onFailure: { theme = .dark })
                     .ignoresSafeArea()
             } else {
-                RouteMap(book: store.book, catalog: store.catalog, theme: theme,
+                RouteMap(viewport: viewport, book: store.book, catalog: store.catalog, theme: theme,
                          hidden: navigation.hidden, focus: navigation.focus,
-                         reduced: reduced, onSelect: { navigation.open($0, title: $1) })
-                    .ignoresSafeArea(edges: .top)
+                         reduced: reduced, onSelect: { navigation.selectMapItem($0, title: $1) })
+                    .ignoresSafeArea()
             }
             VStack(spacing: 10) {
                 topBar
@@ -123,7 +193,10 @@ struct FlightMapScreen: View {
     private var controls: some View {
         HStack {
             Menu {
-                Picker(L("底图"), selection: $theme) {
+                Picker(L("底图"), selection: Binding(get: { theme }, set: { next in
+                    if (theme == .globe) != (next == .globe) { viewport.capture(from: theme) }
+                    theme = next
+                })) {
                     ForEach(MapTheme.allCases) { option in Label(L(option.rawValue), systemImage: option.icon).tag(option) }
                 }
             } label: {

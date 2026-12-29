@@ -106,6 +106,7 @@ private struct RouteLine {
 }
 
 struct RouteMap: UIViewRepresentable {
+    let viewport: MapViewport
     let book: FlightBook
     let catalog: Catalog
     let theme: MapTheme
@@ -118,13 +119,16 @@ struct RouteMap: UIViewRepresentable {
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MapCanvas()
+        viewport.map = map
         map.delegate = context.coordinator
         map.isRotateEnabled = false
         map.isPitchEnabled = false
         map.showsCompass = false
         map.showsScale = false
-        map.setRegion(MKCoordinateRegion(center: .init(latitude: 34, longitude: 108),
-                                        span: .init(latitudeDelta: 32, longitudeDelta: 42)), animated: false)
+        if viewport.rect == nil {
+            map.setRegion(MKCoordinateRegion(center: .init(latitude: 34, longitude: 108),
+                                            span: .init(latitudeDelta: 32, longitudeDelta: 42)), animated: false)
+        }
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.hitRoute(_:)))
         tap.cancelsTouchesInView = false
         tap.delegate = context.coordinator
@@ -135,7 +139,7 @@ struct RouteMap: UIViewRepresentable {
     func updateUIView(_ map: MKMapView, context: Context) { context.coordinator.update(map, from: self) }
 
     static func dismantleUIView(_ map: MKMapView, coordinator: Coordinator) {
-        coordinator.stop()
+        coordinator.glow.clear()
         (map as? MapCanvas)?.pendingFit = nil
         map.delegate = nil
     }
@@ -151,14 +155,26 @@ struct RouteMap: UIViewRepresentable {
         private var strokes: [ObjectIdentifier: Stroke] = [:]
         private var routes: [RouteLine] = []
         private var previous: RouteMap?
-        private var flyover: DispatchWorkItem?
-        private var plane: UIImageView?
         private var initialFit = true
+        let glow = RouteGlowOverlay()
+        private var glowPoints: [CLLocationCoordinate2D] = []
 
-        func update(_ map: MKMapView, from input: RouteMap) {
+        func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) {
+            guard !glowPoints.isEmpty else { return }
+            var last: CGPoint?
+            glow.project(glowPoints.map {
+                let p = mapView.convert($0, toPointTo: mapView)
+                defer { last = p }
+                if let last, abs(last.x - p.x) > mapView.bounds.width * 0.8 { return nil }
+                return p
+            })
+        }
+
+        @MainActor func update(_ map: MKMapView, from input: RouteMap) {
             let old = previous
             previous = input
             if old?.theme != input.theme {
+                let visible = old == nil ? nil : map.visibleMapRect
                 map.overrideUserInterfaceStyle = input.theme == .streets ? .unspecified : .dark
                 if input.theme == .satellite {
                     let hybrid = MKHybridMapConfiguration(elevationStyle: .flat)
@@ -170,11 +186,12 @@ struct RouteMap: UIViewRepresentable {
                     standard.pointOfInterestFilter = .excludingAll
                     map.preferredConfiguration = standard
                 }
+                if let visible, !MKMapRectEqualToRect(visible, map.visibleMapRect) {
+                    map.setVisibleMapRect(visible, animated: false)
+                }
             }
-            if input.reduced { stop() }
             let changedFocus = old?.focus != input.focus
-            guard old?.book != input.book || old?.hidden != input.hidden || changedFocus || old?.theme != input.theme else { return }
-            stop()
+            guard old?.book != input.book || old?.hidden != input.hidden || changedFocus || old?.reduced != input.reduced else { return }
             let visible = input.book.flights.filter { !input.hidden.contains($0.airline) }
             let selected = visible.first { $0.id == input.focus?.flight.id }
             routes = FlightGroup.ranked(visible, by: \.route)
@@ -193,6 +210,21 @@ struct RouteMap: UIViewRepresentable {
             }
             map.addAnnotations(pins)
             for route in routes { add(route, to: map, catalog: input.catalog) }
+            glow.clear()
+            glowPoints = []
+            if !input.reduced, let focus = input.focus, let line = routes.first(where: \.featured) {
+                glowPoints = line.segments.flatMap { $0 }
+                glow.install(in: map, focus: focus, flights: line.group.flights)
+                mapViewDidChangeVisibleRegion(map)
+            }
+            if old == nil, let rect = input.viewport.rect {
+                initialFit = false
+                (map as? MapCanvas)?.pendingFit = { [weak self] view in
+                    MapViewport.restore(rect, on: view)
+                    self?.mapViewDidChangeVisibleRegion(view)
+                }
+                return
+            }
             if routes.isEmpty {
                 (map as? MapCanvas)?.pendingFit = nil
                 initialFit = true
@@ -208,15 +240,12 @@ struct RouteMap: UIViewRepresentable {
                 (map as? MapCanvas)?.pendingFit = { [weak self] view in
                     guard let self else { return }
                     self.fit(bounds, in: view, animated: animate)
-                    if self.previous?.reduced == false, let flight = bounds.first {
-                        self.scheduleFlyover(flight, in: view, animated: animate)
-                    }
                 }
             }
         }
 
         private func add(_ route: RouteLine, to map: MKMapView, catalog: Catalog) {
-            let airlines = FlightGroup.ranked(route.group.flights, by: \.airline)
+            let bands = RouteGeometry.carrierBands(route.group.flights, globe: false)
             let width: CGFloat = route.featured ? 4.6 : 2.6
             for part in route.segments {
                 func paint(_ style: Stroke) {
@@ -225,17 +254,13 @@ struct RouteMap: UIViewRepresentable {
                     map.addOverlay(line, level: .aboveRoads)
                 }
                 paint(Stroke(color: .black.withAlphaComponent(0.36), width: width + 2.8))
-                let length = max(48, CGFloat(airlines.count) * 16)
-                var offset: CGFloat = 0
-                for group in airlines {
-                    let carrier = catalog.carrier(group.id)
-                    let segment = length * CGFloat(group.count) / CGFloat(route.group.count)
-                    let dash = airlines.count > 1 ? [NSNumber(value: Double(segment)), NSNumber(value: Double(length - segment))] : nil
-                    paint(Stroke(color: UIColor(carrier.tint), width: width, dash: dash, phase: -offset))
+                for band in bands {
+                    let carrier = catalog.carrier(band.code)
+                    let dash = band.dash.isEmpty ? nil : band.dash.map { NSNumber(value: Double($0)) }
+                    paint(Stroke(color: UIColor(carrier.tint), width: width, dash: dash, phase: band.phase))
                     if carrier.color2 != nil {
-                        paint(Stroke(color: UIColor(carrier.second), width: width * 0.48, dash: dash, phase: -offset))
+                        paint(Stroke(color: UIColor(carrier.second), width: width * 0.48, dash: dash, phase: band.phase))
                     }
-                    offset += segment
                 }
             }
         }
@@ -310,63 +335,7 @@ struct RouteMap: UIViewRepresentable {
                 }
             }
             if let hit { previous?.onSelect(hit.flights, hit.id) }
-        }
-
-        func stop() {
-            flyover?.cancel()
-            flyover = nil
-            plane?.layer.removeAllAnimations()
-            plane?.removeFromSuperview()
-            plane = nil
-        }
-
-        func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) {
-            if plane != nil || !animated && mapView.isMultipleTouchEnabled && mapView.subviews.contains(where: {
-                $0.gestureRecognizers?.contains { $0.state == .began || $0.state == .changed } == true
-            }) { stop() }
-        }
-
-        private func scheduleFlyover(_ line: RouteLine, in map: MKMapView, animated: Bool) {
-            let task = DispatchWorkItem { [weak self, weak map] in
-                guard let self, let map, map.window != nil, self.previous?.reduced == false else { return }
-                let points = line.segments.flatMap { $0 }.map { map.convert($0, toPointTo: map) }
-                guard let start = points.first, let end = points.last, hypot(end.x - start.x, end.y - start.y) > 46,
-                      !zip(points, points.dropFirst()).contains(where: { abs($0.x - $1.x) > map.bounds.width * 0.8 }) else { return }
-                let path = CGMutablePath()
-                path.move(to: start)
-                for point in points.dropFirst() { path.addLine(to: point) }
-                let icon = UIImageView(image: UIImage(systemName: "airplane"))
-                icon.contentMode = .scaleAspectFit
-                icon.isUserInteractionEnabled = false
-                icon.frame.size = CGSize(width: 24, height: 24)
-                icon.tintColor = .white
-                icon.layer.shadowColor = UIColor.black.cgColor
-                icon.layer.shadowOpacity = 0.9
-                icon.layer.shadowRadius = 4
-                icon.layer.shadowOffset = .zero
-                icon.center = end
-                map.addSubview(icon)
-                self.plane = icon
-                let travel = CAKeyframeAnimation(keyPath: "position")
-                travel.path = path
-                travel.rotationMode = .rotateAuto
-                travel.calculationMode = .paced
-                travel.duration = 2.6
-                let fade = CAKeyframeAnimation(keyPath: "opacity")
-                fade.values = [0, 1, 1, 0]
-                fade.keyTimes = [0, 0.10, 0.88, 1]
-                fade.duration = travel.duration
-                let group = CAAnimationGroup()
-                group.animations = [travel, fade]
-                group.duration = travel.duration
-                icon.layer.opacity = 0
-                icon.layer.add(group, forKey: "flyover")
-                DispatchQueue.main.asyncAfter(deadline: .now() + group.duration) { [weak self, weak icon] in
-                    if self?.plane === icon { self?.stop() }
-                }
-            }
-            flyover = task
-            DispatchQueue.main.asyncAfter(deadline: .now() + (animated ? 0.85 : 0.45), execute: task)
+            else if previous?.focus != nil { previous?.onSelect([], "") }
         }
     }
 }

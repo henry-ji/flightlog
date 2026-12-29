@@ -38,7 +38,14 @@ final class FlightNavigation: ObservableObject {
 
     struct Focus: Equatable {
         let flight: Flight
+        var wholeRoute = false
+        let launch = Date()
         let request = UUID()
+
+        func lights(for flights: [Flight]) -> RouteLights {
+            let ordered = wholeRoute ? flights.sorted { ($0.date, $0.depTime, $0.id) < ($1.date, $1.depTime, $1.id) } : [flight]
+            return RouteLights(reverse: ordered.map { $0.dep != flight.dep })
+        }
     }
 
     @Published var tab = Tab.map {
@@ -47,7 +54,9 @@ final class FlightNavigation: ObservableObject {
             if newValue != .map, mapRoute != nil { sheet = nil }
         }
     }
-    @Published var sheet: Sheet?
+    @Published var sheet: Sheet? {
+        didSet { if sheet == nil && focus?.wholeRoute == true { focus = nil } }
+    }
     @Published var hidden: Set<String> = []
     @Published var focus: Focus?
 
@@ -64,6 +73,12 @@ final class FlightNavigation: ObservableObject {
         focus = Focus(flight: flight)
         sheet = nil
         tab = .map
+    }
+
+    func selectMapItem(_ flights: [Flight], title: String) {
+        guard !flights.isEmpty else { focus = nil; sheet = nil; return }
+        focus = flights.first.flatMap { $0.route == title ? Focus(flight: $0, wholeRoute: true) : nil }
+        open(flights, title: title)
     }
 
     func open(_ flights: [Flight], title: String) {

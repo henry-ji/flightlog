@@ -2,6 +2,28 @@ import Foundation
 import simd
 
 enum RouteGeometry {
+    struct CarrierBand {
+        let code: String
+        let dash: [CGFloat]
+        let phase: CGFloat
+    }
+
+    // A solid base covers the entire path even if MapKit clips or rounds dash
+    // phases differently between tiles. Each subsequent carrier paints its share.
+    static func carrierBands(_ flights: [Flight], globe: Bool) -> [CarrierBand] {
+        let groups = FlightGroup.ranked(flights, by: \.airline)
+        let period = globe ? max(44, CGFloat(groups.count) * 17) : max(48, CGFloat(groups.count) * 16)
+        var count = 0
+        return groups.map { group in
+            let start = period * CGFloat(count) / CGFloat(flights.count)
+            count += group.count
+            let end = period * CGFloat(count) / CGFloat(flights.count)
+            let length = end - start
+            return CarrierBand(code: group.id, dash: start == 0 ? [] : [length, period - length],
+                               phase: start == 0 ? 0 : period - start)
+        }
+    }
+
     /// Return the shortest repeating interval, e.g. Tokyo to California should span the Pacific.
     static func interval(_ points: [Double], period: Double) -> ClosedRange<Double>? {
         let ordered = points.sorted()
@@ -48,6 +70,16 @@ struct GlobeCamera {
     var latitude = 31.0
     var zoom = 1.0
 
+    static func phoneRadius(_ size: CGSize) -> Double {
+        min(size.width, size.height) * 0.445
+    }
+
+    // Match local Mercator scale to the globe at the center of the screen.
+    static func mapUnitsPerPoint(latitude: Double, radius: Double, world: Double) -> Double {
+        // A degree of longitude spans fewer screen points on the globe at high latitudes.
+        world / (2 * .pi * radius * cos(latitude * .pi / 180))
+    }
+
     static func vector(_ latitude: Double, _ longitude: Double) -> Vector {
         let lat = latitude * .pi / 180, lon = longitude * .pi / 180
         return Vector(cos(lat) * cos(lon), cos(lat) * sin(lon), sin(lat))
@@ -90,5 +122,27 @@ struct GlobeCamera {
         let delta = atan2(sin(angle),cos(angle)) * 180 / .pi
         return Self(longitude: longitude + delta * t, latitude: latitude + (end.latitude - latitude) * t,
                     zoom: exp(log(zoom) + (log(end.zoom) - log(zoom)) * t))
+    }
+}
+
+struct RouteLights {
+    let reverse: [Bool]
+    let travel = 2.25
+    let gap = 0.42
+    let focus = 0.38
+    var duration: Double { focus + travel + Double(max(0, reverse.count - 1)) * gap }
+
+    // Only sample flights currently in transit, even for frequently flown routes.
+    func positions(at elapsed: Double) -> [(head: Double, direction: Double)] {
+        guard elapsed.isFinite, elapsed >= 0 else { return [] }
+        let t = elapsed.truncatingRemainder(dividingBy: duration) - focus
+        guard t >= 0 else { return [] }
+        let first = max(0, Int(ceil((t - travel) / gap)))
+        let end = min(reverse.count, Int(t / gap) + 1)
+        guard first < end else { return [] }
+        return (first..<end).map { i in
+            let u = min(1, max(0, (t - Double(i) * gap) / travel))
+            return reverse[i] ? (1 - u, -1) : (u, 1)
+        }
     }
 }
