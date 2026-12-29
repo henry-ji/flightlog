@@ -4,7 +4,7 @@ English · [简体中文](README.zh-CN.md)
 
 Explore your flights on an offline globe, keep a boarding pass for each trip, and see how far you’ve flown each year. Your log stays on your device. You can also sync it across devices through a private GitHub repository you control.
 
-[Download v2.2.0](https://github.com/henry-ji/flightlog/releases/tag/v2.2.0) · [Installation](#installation) · [Desktop](#desktop) · [iPhone and iPad](#iphone-and-ipad)
+[Official website](https://flightlog.beamingdolphin512.chatgpt.site) · [Download v2.2.0](https://github.com/henry-ji/flightlog/releases/tag/v2.2.0) · [Installation](#installation) · [Desktop](#desktop) · [iPhone and iPad](#iphone-and-ipad)
 
 ## Desktop
 
