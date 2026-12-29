@@ -4,7 +4,7 @@
 
 在离线地球上回看飞过的航线，用登机牌记录每一段旅程，按年查看飞行里程、时长和准点率。航班保存在本机，也可以通过自己的 GitHub 私有仓库在电脑和 iPhone 之间同步。
 
-[官方网站](https://flightlog.beamingdolphin512.chatgpt.site) · [下载 v2.2.0](https://github.com/henry-ji/flightlog/releases/tag/v2.2.0) · [安装说明](#下载与安装) · [PC 版](#pc-版) · [iOS 版](#ios-版)
+[官方网站](https://flightlog.henry.cn.eu.org/) · [下载 v2.2.0](https://github.com/henry-ji/flightlog/releases/tag/v2.2.0) · [安装说明](#下载与安装) · [PC 版](#pc-版) · [iOS 版](#ios-版)
 
 ## PC 版
 
