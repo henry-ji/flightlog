@@ -301,7 +301,7 @@ function buildOnlineMap() {
   });
   map.getContainer().addEventListener("wheel", onMapWheel, { passive: false });
   map.on("click", e => {
-    if (e.sourceTarget === map && drawerList) closeDrawer();
+    if (e.sourceTarget === map) clearMapSelection();
   });
   map.on("zoomend", renderMapRoutes);
   map.on("resize", renderMapRoutes);
@@ -351,12 +351,36 @@ function installOnlineTiles(key) {
   }
 }
 
+// Match the local angular scale of the orthographic globe and Mercator map.
+function globeCameraToMap(camera, width, height) {
+  const latitude = Math.max(-85.05112878, Math.min(85.05112878, camera.latitude));
+  const longitude = ((camera.longitude + 180) % 360 + 360) % 360 - 180;
+  const radius = Math.min(width, height) * .445 * camera.zoom;
+  const zoom = Math.log2(radius * 2 * Math.PI * Math.cos(latitude * Math.PI / 180) / 256);
+  return { latitude, longitude, zoom };
+}
+function mapCameraToGlobe(center, zoom, width, height) {
+  const latitude = center.lat;
+  const longitude = ((center.lng + 180) % 360 + 360) % 360 - 180;
+  const radius = 256 * Math.pow(2, zoom) / (2 * Math.PI * Math.cos(latitude * Math.PI / 180));
+  const globeZoom = Math.max(.72, Math.min(110, radius / (Math.min(width, height) * .445)));
+  return { latitude, longitude, zoom: globeZoom };
+}
+
 function setBasemap(key, save = false) {
   if (key !== DEFAULT_BASEMAP && !Object.hasOwn(BASEMAPS, key)) return;
   if (save) {
     try { localStorage.setItem(BASEMAP_KEY, key); } catch (e) { /* 仍允许当前会话切换 */ }
   }
   if (key === currentBasemap) return;
+  let transferredView = null;
+  if (currentBasemap === DEFAULT_BASEMAP && key !== DEFAULT_BASEMAP && offlineGlobe) {
+    const {width,height} = offlineGlobe;
+    if (width > 0 && height > 0) transferredView = globeCameraToMap(offlineGlobe.getCamera(), width, height);
+  } else if (currentBasemap && currentBasemap !== DEFAULT_BASEMAP && key === DEFAULT_BASEMAP && map) {
+    const size = map.getSize();
+    if (size.x > 0 && size.y > 0) offlineCamera = mapCameraToGlobe(map.getCenter(), map.getZoom(), size.x, size.y);
+  }
   currentBasemap = key;
   document.documentElement.dataset.basemap = key;
   applyAppearance();
@@ -381,7 +405,7 @@ function setBasemap(key, save = false) {
       offlineGlobe = new OfflineGlobeMap($("offline-map"), {
         textureURL, camera: offlineCamera, panDirection: () => settings.panDir,
         tooltip: globeTooltip, select: selectGlobeFeature,
-        onEmptyClick: () => { if (drawerList) closeDrawer(); }
+        onEmptyClick: clearMapSelection
       });
     } catch (error) {
       const status = document.createElement("div");
@@ -402,7 +426,14 @@ function setBasemap(key, save = false) {
   buildOnlineMap();
   clearOnlineTiles();
   map.invalidateSize({ pan: false });
-  if (firstOnline) fitAllRoutes(false);
+  if (transferredView) {
+    const previousSnap = map.options.zoomSnap;
+    try {
+      map.options.zoomSnap = 0;
+      map.setView([transferredView.latitude, transferredView.longitude],
+        Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), transferredView.zoom)), {animate:false});
+    } finally { map.options.zoomSnap = previousSnap; }
+  } else if (firstOnline) fitAllRoutes(false);
   installOnlineTiles(key);
   renderMapRoutes();
 }
@@ -507,6 +538,15 @@ function selectGlobeFeature({ type, item }) {
   else openMapDrawer(item.code);
 }
 
+function clearMapSelection() {
+  if (drawerList) closeDrawer();
+  window.flightPanel?.clear();
+}
+
+function mapFlights() {
+  return window.flightPanel?.flights() ?? state.flights;
+}
+
 function renderMapRoutes() {
   if (!currentBasemap) return;
   const offline = currentBasemap === DEFAULT_BASEMAP;
@@ -514,7 +554,7 @@ function renderMapRoutes() {
   const aps = getAirports();
   const visits = {}, visibleVisits = {};
   const pairs = {};
-  for (const f of state.flights) {
+  for (const f of mapFlights()) {
     const a = aps[f.dep], b = aps[f.arr];
     if (!a || !b) continue;
     visits[f.dep] = (visits[f.dep] || 0) + 1;
@@ -627,7 +667,7 @@ function renderMapRoutes() {
 function allRouteBounds() {
   const aps = getAirports();
   const pts = [];
-  for (const f of state.flights) {
+  for (const f of mapFlights()) {
     const a = aps[f.dep], b = aps[f.arr];
     if (a && b) pts.push([a.lat, a.lon], [b.lat, b.lon]);
   }
@@ -648,15 +688,16 @@ $("btn-fit").addEventListener("click", () => fitAllRoutes(true));
 
 const hudLabels = ["段航程", "总距离 KM", "总时长 H"];
 function renderHUD() {
-  const totalKm = state.flights.reduce((s, f) => s + (f.distanceKm || 0), 0);
-  const totalMin = state.flights.reduce((s, f) => s + (f.durationMin || 0), 0);
+  const flights = mapFlights();
+  const totalKm = flights.reduce((s, f) => s + (f.distanceKm || 0), 0);
+  const totalMin = flights.reduce((s, f) => s + (f.durationMin || 0), 0);
   const hud = $("map-hud");
   if (!hud.querySelector(".hud-chip")) {
     hud.innerHTML = hudLabels.map(lab =>
       `<div class="hud-chip"><span class="hud-num"></span><span class="hud-lab">${tr(lab)}</span></div>`).join("");
   }
   const nums = hud.querySelectorAll(".hud-num");
-  nums[0].textContent = state.flights.length;
+  nums[0].textContent = flights.length;
   nums[1].textContent = fmtKm(totalKm);
   nums[2].textContent = (totalMin / 60).toFixed(1);
 }
@@ -703,10 +744,10 @@ function newestFlightFirst(a, b) {
   return b.date.localeCompare(a.date) || (b.depTime || "").localeCompare(a.depTime || "");
 }
 
-function filteredFlights() {
+function filteredFlights(filters = logFilters) {
   const aps = getAirports();
   let list = state.flights.slice();
-  const q = logFilters.q.trim().toLowerCase();
+  const q = filters.q.trim().toLowerCase();
   const routeQuery = /^([a-z0-9]{3,4})\s*↔\s*([a-z0-9]{3,4})$/.exec(q);
   if (routeQuery) {
     const a = routeQuery[1].toUpperCase(), b = routeQuery[2].toUpperCase();
@@ -720,14 +761,14 @@ function filteredFlights() {
       return hay.includes(q);
     });
   }
-  if (logFilters.airline) list = list.filter(f => airlineInfo(f.airline, f.airlineName).name === logFilters.airline);
-  if (logFilters.year) list = list.filter(f => f.date.startsWith(logFilters.year));
+  if (filters.airline) list = list.filter(f => airlineInfo(f.airline, f.airlineName).name === filters.airline);
+  if (filters.year) list = list.filter(f => f.date.startsWith(filters.year));
   const cmp = {
     "date-desc": newestFlightFirst,
     "date-asc": (a, b) => a.date.localeCompare(b.date) || (a.depTime || "").localeCompare(b.depTime || ""),
     "dur-desc": (a, b) => (b.durationMin || 0) - (a.durationMin || 0),
     "dist-desc": (a, b) => (b.distanceKm || 0) - (a.distanceKm || 0)
-  }[logFilters.sort];
+  }[filters.sort];
   return list.sort(cmp);
 }
 
@@ -784,12 +825,13 @@ $("log-sort").addEventListener("change", e => { logFilters.sort = e.target.value
 
 /* ============ 统计 ============ */
 function renderStatsView() {
-  $("stats-root").innerHTML = renderStats(state.flights, getAirports());
+  $("stats-root").innerHTML = renderStats(mapFlights(), getAirports());
 }
 
 /* ============ 详情抽屉 ============ */
 // 一个机场列出全部进出港航班，两个机场只列出往返航班。
 function openMapDrawer(a, b = null) {
+  if (window.flightPanel) return window.flightPanel.select(a, b);
   if (drawerList) { closeDrawer(); return; }
   offlineGlobe?.hideTip();
   drawerList = { a, b, scrollTop: 0 };
@@ -837,7 +879,7 @@ function routeTicketHTML(f) {
 function renderMapDrawer() {
   const { a, b, scrollTop } = drawerList;
   const aps = getAirports();
-  const flights = state.flights.filter(f => matchesMapDrawer(f, drawerList)).sort(newestFlightFirst);
+  const flights = mapFlights().filter(f => matchesMapDrawer(f, drawerList)).sort(newestFlightFirst);
   if (!flights.length || !aps[a] || (b && !aps[b])) { closeDrawer(); return; }
   const selected = drawerFlightId || document.activeElement?.closest(".route-ticket")?.dataset.id;
   drawerFlightId = null;
@@ -1731,11 +1773,18 @@ $("gh-repo").addEventListener("change", async e => {
   await ghSaveCfg();
   updateSyncUI();
 });
-$("btn-export").addEventListener("click", () => {
+$("btn-export").addEventListener("click", async () => {
   const blob = new Blob([JSON.stringify({ app: "FlightLog", version: 1, exportedAt: new Date().toISOString(), flights: state.flights, customAirports: state.customAirports, customAirlines: state.customAirlines, airlineColors: state.airlineColors, airlineColors2: state.airlineColors2, deleted: state.deleted || {}, fieldTs: state.fieldTs || {} }, null, 2)], { type: "application/json" });
+  const name = `flightlog-${new Date().toISOString().slice(0, 10)}.json`;
+  if (NATIVE?.exportJson) {
+    try {
+      if (await NATIVE.exportJson(name, textToB64(await blob.text()))) toast(tr("已导出 JSON 备份"), "success");
+    } catch (error) { toast(String(error), "error"); }
+    return;
+  }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `flightlog-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   toast(tr("已导出 JSON 备份"), "success");
@@ -1794,6 +1843,7 @@ document.addEventListener("keydown", e => {
 });
 
 function renderAll() {
+  window.flightPanel?.update();
   syncAirlineVars();
   renderMapRoutes();
   renderHUD();

@@ -187,7 +187,7 @@
     window.addEventListener("resize", schedulePaint);
   }
 
-  const targets = ".main-nav, .basemap-switch, .map-fit, .map-hud, .map-legend, .top-actions .lg, .offline-globe-tools, .map-gesture-hint, #drawer, .modal.lg--thick";
+  const targets = "#win-panel, #win-panel .win-controls .lg, .main-nav, .basemap-switch, .map-fit, .map-hud, .map-legend, .top-actions .lg, .offline-globe-tools, .map-gesture-hint, #drawer, .modal.lg--thick";
   let nextId = 0;
   function attachLens(pane) {
     if (canvasFallback) {
@@ -254,23 +254,30 @@
 
   // Keep the drawer lens mounted across list/detail changes. Only visible
   // tickets need their own displacement map or a WebKit canvas.
-  const cardLenses = new Map();
-  const visibleCards = new IntersectionObserver(entries => {
-    for (const {target, isIntersecting} of entries) {
-      if (isIntersecting && drawerContent.contains(target)) {
-        if (!cardLenses.has(target)) cardLenses.set(target, attachLens(target));
-      } else {
-        cardLenses.get(target)?.();
-        cardLenses.delete(target);
+  function observeCards(root, content) {
+    const cardLenses = new Map();
+    const visibleCards = new IntersectionObserver(entries => {
+      for (const {target, isIntersecting} of entries) {
+        if (isIntersecting && content.contains(target)) {
+          if (!cardLenses.has(target)) cardLenses.set(target, attachLens(target));
+        } else {
+          cardLenses.get(target)?.();
+          cardLenses.delete(target);
+        }
       }
-    }
-  }, {root: drawer});
-  new MutationObserver(() => {
-    visibleCards.disconnect();
-    for (const detach of cardLenses.values()) detach();
-    cardLenses.clear();
-    drawerContent.querySelectorAll("[data-lg-lens]").forEach(card => visibleCards.observe(card));
-  }).observe(drawerContent, {childList: true});
+    }, {root});
+    const refresh = () => {
+      visibleCards.disconnect();
+      for (const detach of cardLenses.values()) detach();
+      cardLenses.clear();
+      content.querySelectorAll("[data-lg-lens]").forEach(card => visibleCards.observe(card));
+    };
+    new MutationObserver(refresh).observe(content, {childList: true});
+    refresh();
+  }
+  observeCards(drawer, drawerContent);
+  const tickets = document.getElementById("win-tickets");
+  if (tickets) observeCards(tickets, tickets);
 
   let offlineTip, detachTip;
   function syncOfflineTip() {

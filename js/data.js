@@ -55,8 +55,12 @@ function airlineLogoHTML(code) {
   if (!safe) return alBadgeHTML(code || "?");
   const al = airlineInfo(code);
   const src = al.logo || `vendor/airlines/${safe}.png`;
-  return `<img class="al-logo" src="${esc(src)}" alt="${safe}" onerror="this.outerHTML=alBadgeHTML(this.alt)">`;
+  return `<img class="al-logo" src="${esc(src)}" alt="${safe}">`;
 }
+if (typeof document !== "undefined") document.addEventListener("error", event => {
+  const image = event.target;
+  if (image.matches?.("img.al-logo")) image.outerHTML = alBadgeHTML(image.alt);
+}, true);
 /* iOS：logo 抓回后以 dataURL 存进 customAirlines（随 GitHub 同步跨设备）；空/非 PNG 拒收以回退徽标 */
 async function fetchLogoNative(code) {
   const r = await NATIVE.fetch({ url: `https://images.kiwi.com/airlines/64x64/${code}.png`, method: "GET" });
@@ -93,6 +97,7 @@ let lastDiskSave = null;
 let diskError = null;
 const diskDirty = { data: false, settings: false };
 const diskTimers = {};
+const diskRevision = {data: 0, settings: 0};
 let diskChain = Promise.resolve();
 let diskFailToasted = false;
 const PENDING_KEY = "flightlog.pending.v1";
@@ -106,8 +111,15 @@ function setPending(channel, val) {
   mirrorWrite(PENDING_KEY, p);
 }
 
+const failedMirrors = new Set();
 function mirrorWrite(key, obj) {
-  try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) { /* 缓存满时忽略，磁盘为准 */ }
+  try {
+    localStorage.setItem(key, JSON.stringify(obj));
+    failedMirrors.delete(key);
+  } catch {
+    // An old cached copy must never be flagged as a newer desktop edit.
+    failedMirrors.add(key);
+  }
 }
 function statePayload(state) {
   return { flights: state.flights, customAirports: state.customAirports, customAirlines: state.customAirlines || {}, airlineColors: state.airlineColors || {}, airlineColors2: state.airlineColors2 || {}, deleted: state.deleted || {}, fieldTs: state.fieldTs || {} };
@@ -190,13 +202,19 @@ async function localPut(obj) {
 }
 
 function queueDiskSave(channel, getPayload) {
+  const revision = ++diskRevision[channel];
   diskDirty[channel] = true;
+  // A desktop window can close before the debounce timer fires.
+  const recoverable = !NATIVE?.recoverPendingWrites ||
+    !failedMirrors.has(channel === "data" ? STORE_KEY : SETTINGS_KEY);
+  if (NATIVE?.recoverPendingWrites) setPending(channel, recoverable);
   clearTimeout(diskTimers[channel]);
   diskTimers[channel] = setTimeout(() => {
     diskChain = diskChain.then(async () => {
-      if (!diskDirty[channel]) return;
+      if (!diskDirty[channel] || revision !== diskRevision[channel]) return;
       try {
         const r = await diskPut(channel, getPayload());
+        if (revision !== diskRevision[channel]) return;
         diskDirty[channel] = false;
         setPending(channel, false);
         diskReady = true;
@@ -205,12 +223,13 @@ function queueDiskSave(channel, getPayload) {
         lastDiskSave = r.savedAt || new Date().toISOString();
         updateDiskStatus();
       } catch (e) {
+        if (revision !== diskRevision[channel]) return;
         diskError = e.message || String(e);
-        setPending(channel, true);
+        setPending(channel, recoverable);
         updateDiskStatus();
         if (!diskFailToasted) {
           diskFailToasted = true;
-          toast(tr("磁盘保存失败（{0}）。修改已暂存浏览器，将自动重试；请确认 serve.py 正在运行。", diskError), "error");
+          toast(NATIVE?.recoverPendingWrites ? diskError : tr("磁盘保存失败（{0}）。修改已暂存浏览器，将自动重试；请确认 serve.py 正在运行。", diskError), "error");
         }
       }
     });

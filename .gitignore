@@ -10,3 +10,6 @@ xcuserdata/
 
 ios/.build/
 ios/.swiftpm/
+
+src-tauri/target/
+src-tauri/gen/

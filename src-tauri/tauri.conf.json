@@ -1,0 +1,27 @@
+{
+  "productName": "FlightLog",
+  "version": "2.4.0",
+  "identifier": "com.henryji.flightlog",
+  "build": {
+    "beforeDevCommand": "npm run windows:stage",
+    "beforeBuildCommand": "npm run windows:stage",
+    "frontendDist": "../dist/windows-web"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{
+      "title": "FlightLog",
+      "width": 1240, "height": 800, "minWidth": 960, "minHeight": 600,
+      "center": true, "dragDropEnabled": false
+    }],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com https://images.kiwi.com; connect-src 'self' ipc: http://ipc.localhost https://api.github.com https://aerodatabox.p.rapidapi.com; object-src 'none'; frame-src 'none'; base-uri 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico"],
+    "windows": { "nsis": { "languages": ["English","SimpChinese"], "displayLanguageSelector": true } }
+  }
+}

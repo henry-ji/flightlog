@@ -4,7 +4,7 @@
 
 在离线地球上回看飞过的航线，用登机牌记录每一段旅程，按年查看飞行里程、时长和准点率。航班保存在本机，也可以通过自己的 GitHub 私有仓库在电脑和 iPhone 之间同步。
 
-[官方网站](https://flightlog.henry.cn.eu.org/) · [下载 v2.2.0](https://github.com/henry-ji/flightlog/releases/tag/v2.2.0) · [安装说明](#下载与安装) · [PC 版](#pc-版) · [iOS 版](#ios-版)
+[官方网站](https://flightlog.henry.cn.eu.org/) · [下载 v2.4.0](https://github.com/henry-ji/flightlog/releases/tag/v2.4.0) · [安装说明](#下载与安装) · [PC 版](#pc-版) · [iOS 版](#ios-版)
 
 ## PC 版
 
@@ -30,7 +30,7 @@
 
 支持简体中文和英文，默认跟随系统，未匹配到支持的语言时使用英文。
 
-- **PC 浏览器和 macOS** 在「设置与数据 → 语言」选择跟随系统、简体中文或 English。选择保存在当前浏览器或应用中。
+- **Windows、PC 浏览器和 macOS** 在「设置与数据 → 语言」选择跟随系统、简体中文或 English。选择保存在当前浏览器或应用中。
 - **iPhone 和 iPad** 在航迹设置中轻点「语言」前往系统设置，选择应用语言。iOS 会记住选择。
 
 语言偏好不参与跨设备同步。
@@ -43,7 +43,7 @@
 - **航班查询**：默认飞常准 VariFlight MCP（覆盖一年前历史航班），额度耗尽自动回退 AeroDataBox（近一年）；返回计划 / 实际时刻、机型、机号、航站楼；未收录机场自动调用飞常准预填名称与经纬度；航司 logo 自动抓取缓存。
 - **自定义收录**：未收录航司 / 机场可在表单内直接收录与事后编辑；航司主题色取色器实时生效。
 - **跨设备同步**：以 GitHub **私有仓库**为后端，航班按 id + 更新时间合并、删除跨设备生效、字典字段整表合并、冲突自动重试；查询 Key 与 GitHub PAT **仅存本机**，绝不进入仓库。
-- **跨端兼容**。iOS 使用 SwiftUI 和 UIKit，macOS 使用 Electron，浏览器可配合本地服务运行。各端共用航班 JSON 格式和同步协议。
+- **跨端兼容**。iOS 使用 SwiftUI 和 UIKit，macOS 提供原生版和 Electron 版，Windows 使用 Tauri 2，浏览器可配合本地服务运行。各端共用航班 JSON 格式和同步协议。
 - **本机备份**。航班记录原子写入本机磁盘，自动轮换保留最近 40 份备份。iOS 支持在设置里恢复历史版本、导入和导出 JSON、导出 Excel 行程。
 
 ## iOS 操作与数据迁移
@@ -60,11 +60,12 @@
 
 | 平台 | 附件 | 说明 |
 | --- | --- | --- |
-| macOS 11+ Apple Silicon | `FlightLog-2.2.0-mac-arm64.dmg` / `.zip` | dmg 拖入 Applications；zip 解压即用 |
-| iOS 16+ | `FlightLog-2.2.0-ios.ipa` | **未签名**，需自签后安装（见下） |
-| PC 浏览器 | `FlightLog-2.2.0-pc-browser.zip` | 解压后用 Python 3 运行 `serve.py`，详见包内说明 |
+| macOS 14+ Apple Silicon | `FlightLog-2.4.0-mac-arm64.zip` | 解压原生应用，拖入 Applications |
+| Windows 10/11 x64 | `FlightLog-2.4.0-windows-x64-setup.exe` | Tauri NSIS 安装程序，未签名，需要 Microsoft Edge WebView2 |
+| iOS 16+ | `FlightLog-2.4.0-ios.ipa` | **未签名**，需自签后安装（见下） |
+| PC 浏览器 | `FlightLog-2.4.0-pc-browser.zip` | 解压后用 Python 3 运行 `serve.py`，详见包内说明 |
 
-自 v1.1.0 起不再构建 Windows 安装包（v1.0.0 附件中的 exe 为历史遗留）。
+Windows 客户端使用 Tauri 2、Rust 和 WebView2。运行 `npm.cmd run dist:windows` 生成 NSIS 安装包，详见 [Windows 构建与测试](windows/README.md)。旧版 v1.0.0 的 exe 为历史版本。
 
 安装包均未做商业代码签名：macOS 首次打开若被 Gatekeeper 拦截，请右键 → 打开。
 
@@ -86,7 +87,7 @@ python3 serve.py          # 仅绑定 127.0.0.1:8321
 # 打开 http://127.0.0.1:8321
 ```
 
-serve.py 提供静态页面与磁盘持久化 API（`/api/data`、`/api/settings`、`/api/local`），以及飞常准 / logo 抓取代理。Electron 与 iOS 客户端均可独立运行。
+serve.py 提供静态页面与磁盘持久化 API（`/api/data`、`/api/settings`、`/api/local`），以及飞常准 / logo 抓取代理。Windows、macOS 与 iOS 客户端均可独立运行。
 
 ## 跨设备同步配置
 
@@ -98,7 +99,9 @@ serve.py 提供静态页面与磁盘持久化 API（`/api/data`、`/api/settings
 # 桌面端（依赖走 npmmirror 镜像可选）
 npm install
 npm start                 # 开发运行
-npm run dist:mac          # macOS dmg + zip (arm64)
+npm run dist:mac          # 旧版 Electron macOS dmg + zip (arm64)
+./mac/build.sh            # 原生 macOS 应用
+# Windows 上执行 npm.cmd run dist:windows
 
 # 一键打包（mac dmg/zip + iOS 未签名 ipa，产物在 dist/）
 ./package.sh              # 按 package.json 当前版本
@@ -116,7 +119,9 @@ node ios/Tools/catalog.cjs    # 仅在更新桌面端内置机场和航司后重
 index.html / styles.css      桌面端和浏览器界面
 js/                          airports 数据库 / 数据与存储 / 统计 / GitHub 同步 / 应用逻辑
 vendor/                      Leaflet 1.9.4 与航司 logo
-electron/                    Electron 主进程与 preload（磁盘桥 + 白名单代理）
+electron/                    旧 Electron 主进程与 preload（磁盘桥 + 白名单代理）
+mac/                         原生 macOS SwiftUI 界面
+src-tauri/ / windows/        Windows Tauri 后端、桥接及界面
 ios/FlightLog/               原生应用、导航、状态管理与打包资源
 ios/FlightLog/Views/         SwiftUI 界面、Metal 地球、MapKit 航线与 Swift Charts 图表
 ios/FlightLog/Core/          本机存储、统计、航线几何、查询、同步与 Excel 导出
@@ -129,7 +134,7 @@ docs/                        README 截图（演示数据）
 
 ## 隐私
 
-- 航班记录默认保存在本机。离线地球在 iOS、macOS 与浏览器共用本地海陆纹理，不请求在线地图瓦片。切换在线地图、在线查询航班或机场、获取航司图标时，应用会向相应服务商请求地图数据或发送查询所需的日期、航班号或代码。
+- 航班记录默认保存在本机。离线地球在 iOS、macOS、Windows 与浏览器共用本地海陆纹理，不请求在线地图瓦片。切换在线地图、在线查询航班或机场、获取航司图标时，应用会向相应服务商请求地图数据或发送查询所需的日期、航班号或代码。
 - 启用同步后，航班、自定义资料和共享偏好进入你指定的 GitHub 私有仓库。查询密钥和 GitHub 令牌不随航班导出或同步。iOS 将新保存的凭据写入本机钥匙串，旧版文件中的凭据会在重新保存对应设置时迁移。
 - 无遥测、无账号体系。
 

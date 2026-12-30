@@ -1,0 +1,45 @@
+#win-panel {
+  position:absolute; left:16px; bottom:18px; width:clamp(328px,28vw,392px);
+  height:calc(100% - var(--header-h) - 118px); z-index:1000;
+  display:flex; flex-direction:column; border-radius:28px; overflow:hidden;
+  transition:height .32s ease; box-shadow:0 12px 36px #00132524;
+}
+#win-panel.compact {height:68px;border-radius:34px}
+#win-grip {background:none; border:none; cursor:ns-resize; flex:0 0 18px; touch-action:none}
+#win-grip::after {content:""; display:block;width:30px;height:4px;border-radius:3px;background:currentColor;opacity:.48;margin:auto}
+#win-panel .win-controls {display:flex;flex:0 0 36px;gap:8px;margin:0 14px 10px}
+#win-panel .win-controls > * {min-width:0;border-radius:18px;flex:1;color:inherit;font-size:13px}
+#win-panel #win-play {flex:0 0 36px;font-size:22px;cursor:pointer}
+#win-panel #win-play[aria-pressed=true] {color:var(--cyan)}
+#win-panel #win-search {width:100%;height:36px;color:inherit;background:transparent;border:0;padding:0 14px}
+#win-panel #win-year {flex:0 0 36%}
+#win-panel select {padding:0 10px}
+#win-panel option {background:var(--surface);color:var(--text)}
+#win-body {display:flex;flex-direction:column;min-height:0;flex:1}
+#win-body[inert] {visibility:hidden}
+#win-tickets {overflow:auto;scrollbar-width:thin;padding:2px 12px 14px;overscroll-behavior:contain}
+#win-tickets p {text-align:center;color:var(--muted);padding:26px 0}
+#win-tickets .route-ticket {padding:13px;margin-bottom:10px;border-radius:21px}
+#win-tickets .rt-journey {margin:9px 0}
+#win-panel :focus-visible {outline:2px solid var(--cyan);outline-offset:-2px}
+#view-map .map-legend {display:none}
+#view-map .map-gesture-hint {left:64%}
+#win-light {position:absolute;z-index:600;top:-4px;left:-4px;background:white;width:8px;height:8px;border-radius:50%;box-shadow:0 0 6px white,0 0 12px 5px currentColor;pointer-events:none}
+@media (prefers-reduced-motion:reduce) {#win-panel {transition:none} #win-play {display:none}}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+  #win-panel, #win-panel .lg {background:var(--surface);backdrop-filter:none}
+}
+@media (forced-colors:active) {#win-panel, #win-panel .lg {border:1px solid CanvasText;background:Canvas}}
+#win-grip {color:inherit}
+#win-panel #win-search::placeholder {color:var(--muted); opacity:1}
+html[data-light-map] #win-panel {color:#071c30; --muted:#19374b; --dim:#31495a; --surface:#edf6fc; --text:#071c30}
+html[data-light-map]:has(#view-map.active) .topbar .main-nav .seg-ind,
+html[data-light-map]:has(#view-map.active) .topbar .brand-mark {background:#12334d;color:#fff}
+html[data-light-map]:has(#view-map.active) .topbar .main-nav .nav-btn.active {color:white;text-shadow:none}
+#win-panel .win-summary {align-items:center;flex-basis:30px;margin:0 16px 8px}
+#win-panel #win-sort {max-width:44%;height:30px;font-size:12px}
+#win-panel #win-clear {flex:0 0 28px;height:28px;font-size:18px;cursor:pointer}
+#win-panel #win-clear[hidden] {display:none}
+#win-panel #win-count {white-space:nowrap;font-size:14px;overflow:hidden;text-overflow:ellipsis}
+#win-tickets [aria-current] {outline:2px solid var(--c);outline-offset:-2px}
+#win-tickets .rt-foot:hover {color:var(--text)}

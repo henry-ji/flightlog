@@ -4,7 +4,7 @@ English · [简体中文](README.zh-CN.md)
 
 Explore your flights on an offline globe, keep a boarding pass for each trip, and see how far you’ve flown each year. Your log stays on your device. You can also sync it across devices through a private GitHub repository you control.
 
-[Official website](https://flightlog.henry.cn.eu.org/) · [Download v2.2.0](https://github.com/henry-ji/flightlog/releases/tag/v2.2.0) · [Installation](#installation) · [Desktop](#desktop) · [iPhone and iPad](#iphone-and-ipad)
+[Official website](https://flightlog.henry.cn.eu.org/) · [Download v2.4.0](https://github.com/henry-ji/flightlog/releases/tag/v2.4.0) · [Installation](#installation) · [Desktop](#desktop) · [iPhone and iPad](#iphone-and-ipad)
 
 ## Desktop
 
@@ -51,9 +51,14 @@ Choose a file from the [latest release](https://github.com/henry-ji/flightlog/re
 
 | Platform | File | How to install |
 | --- | --- | --- |
-| macOS 11+ on Apple Silicon | FlightLog-2.2.0-mac-arm64.dmg or .zip | Drag the app into Applications or extract the ZIP. The app has no Developer ID signature or notarization. |
-| iOS 16+ | FlightLog-2.2.0-ios.ipa | Sign the unsigned IPA with AltStore or Sideloadly, or build from source in Xcode. |
-| Desktop browser | FlightLog-2.2.0-pc-browser.zip | Extract the archive and run the local server with Python 3. |
+| macOS 14+ on Apple Silicon | FlightLog-2.4.0-mac-arm64.zip | Extract the ZIP and move the native app to Applications. It is not Developer ID signed or notarized. |
+| Windows 10/11 x64 | FlightLog-2.4.0-windows-x64-setup.exe | Run the unsigned Tauri NSIS installer. Microsoft Edge WebView2 is required. |
+| iOS 16+ | FlightLog-2.4.0-ios.ipa | Sign the unsigned IPA with AltStore or Sideloadly, or build from source in Xcode. |
+| Desktop browser | FlightLog-2.4.0-pc-browser.zip | Extract the archive and run the local server with Python 3. |
+
+### Windows
+
+Build the Tauri 2 client from source with `npm.cmd run dist:windows`. The [Windows guide](windows/README.md) covers prerequisites, testing, local backups and migration from JSON.
 
 ### Browser setup
 
@@ -63,7 +68,7 @@ Run the following command in the extracted folder, then visit [the local app](ht
 python3 serve.py
 ```
 
-The server listens on the loopback interface only. It serves the interface, saves data to disk and proxies lookup requests. The macOS and iOS apps run independently.
+The server listens on the loopback interface only. It serves the interface, saves data to disk and proxies lookup requests. The native macOS, iOS and Windows apps run independently.
 
 ## Optional sync
 
@@ -75,14 +80,15 @@ In settings, connect GitHub with a personal access token that can access your pr
 npm ci
 npm start
 node --test tests/*.test.js
-npm run dist:mac
+npm run dist:mac # legacy Electron
+./mac/build.sh # native Apple silicon app
 swift test --package-path ios
 ./package.sh
 ```
 
 For iOS, open `ios/FlightLog.xcodeproj` in Xcode 26 or later, select your team under Signing & Capabilities and run on your device. The packaging script creates the macOS archives and an unsigned IPA in `dist/` on a Mac with Xcode installed.
 
-The browser and Electron share `index.html`, `styles.css` and `js/`. The native iOS app lives in `ios/FlightLog/`. After updating the built-in desktop airport or airline catalog, run `node ios/Tools/catalog.cjs` to regenerate the iOS catalog.
+The browser, Windows Tauri client, and legacy Electron client share `index.html`, `styles.css` and `js/`. The native iOS app lives in `ios/FlightLog/`; the native macOS client is in `mac/` and shares Swift flight logic. After updating the built-in desktop airport or airline catalog, run `node ios/Tools/catalog.cjs` to regenerate the iOS catalog.
 
 ## Privacy and credits
 

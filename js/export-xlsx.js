@@ -90,7 +90,7 @@
         const bytes = new Uint8Array(await blob.arrayBuffer());
         let binary = "";
         for (let i=0; i<bytes.length; i+=16384) binary += String.fromCharCode(...bytes.subarray(i,i+16384));
-        await window.flightlogNative.exportExcel(name, btoa(binary));
+        if (await window.flightlogNative.exportExcel(name, btoa(binary)) === false) return;
       } else {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
