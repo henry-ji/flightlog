@@ -37,11 +37,24 @@ extension FocusedValues {
     }
 }
 
+private struct MapStylePicker: View {
+    @AppStorage("mapStyle") private var style = 0
+    var body: some View {
+        Picker(T("底图", "Basemap"), selection: $style) {
+            Text(T("地球", "Globe")).tag(0)
+            Text(T("街道", "Street")).tag(1)
+            Text(T("卫星", "Satellite")).tag(2)
+        }
+    }
+}
+
 private struct InsightsCommands: Commands {
     @FocusedBinding(\.insights) private var insights
 
     var body: some Commands {
         CommandGroup(after: .sidebar) {
+            Menu(T("底图", "Basemap")) { MapStylePicker().pickerStyle(.inline) }
+                .disabled(insights != false)
             Button(insights == true ? T("返回地图", "Back to map") : T("飞行统计", "Flight insights")) {
                 insights?.toggle()
             }.keyboardShortcut("i").disabled(insights == nil)
@@ -53,6 +66,7 @@ private struct InsightsCommands: Commands {
     @StateObject private var store: FlightStore
     @Environment(\.scenePhase) var phase
     init() {
+        NSWindow.allowsAutomaticWindowTabbing = false
         let fm = FileManager.default
         let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let override = ProcessInfo.processInfo.environment["FLIGHTLOG_DATA_DIR"]
@@ -84,7 +98,7 @@ private struct InsightsCommands: Commands {
         _store = StateObject(wrappedValue: model)
     }
     var body: some Scene {
-        WindowGroup {
+        Window(T("航迹", "FlightLog"), id: "flightlog") {
             Workspace().environmentObject(store).frame(minWidth: 920, minHeight: 580)
                 .onAppear { store.foreground(true) }
         }.defaultSize(width: 1320, height: 840)
@@ -291,19 +305,17 @@ struct Workspace: View {
                 .navigationTitle(T("航迹", "FlightLog"))
                 .toolbar {
                     if !stats {
-                        Picker(T("地图", "Map"), selection: $style) {
-                            Text(T("地球", "Globe")).tag(0)
-                            Text(T("街道", "Street")).tag(1)
-                            Text(T("卫星", "Satellite")).tag(2)
-                        }.pickerStyle(.segmented).fixedSize()
+                        ToolbarItem(placement: .primaryAction) {
+                            MapStylePicker().pickerStyle(.segmented).fixedSize()
+                        }
                     } else {
-                        Button {
-                            stats = false
-                        } label: {
-                            Label(T("返回地图", "Back to map"), systemImage: "map")
+                        ToolbarItem(placement: .primaryAction) {
+                            Button { stats = false } label: {
+                                Label(T("返回地图", "Back to map"), systemImage: "map")
+                            }
                         }
                     }
-                    SettingsLink { Label(T("设置", "Settings"), systemImage: "gearshape") }
+                    ToolbarItem { SettingsLink { Label(T("设置", "Settings"), systemImage: "gearshape") } }
                 }
         }
         .preferredColorScheme(theme == 0 ? nil : theme == 1 ? .light : .dark)

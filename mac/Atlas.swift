@@ -105,7 +105,7 @@ struct Planet: NSViewRepresentable {
         Task { @MainActor in
             do {
                 try view.prepare(try await EarthResources.shared.value)
-                view.needsDisplay = true
+                view.refreshSurface()
             } catch { failed() }
         }
         return view

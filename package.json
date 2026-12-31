@@ -1,6 +1,6 @@
 {
   "name": "flightlog",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "航迹 FlightLog · 个人飞行日志",
   "main": "electron/main.js",
   "author": "henry_ji",

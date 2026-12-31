@@ -4,7 +4,7 @@
 
 在离线地球上回看飞过的航线，用登机牌记录每一段旅程，按年查看飞行里程、时长和准点率。航班保存在本机，也可以通过自己的 GitHub 私有仓库在电脑和 iPhone 之间同步。
 
-[官方网站](https://flightlog.henry.cn.eu.org/) · [下载 v2.4.0](https://github.com/henry-ji/flightlog/releases/tag/v2.4.0) · [安装说明](#下载与安装) · [PC 版](#pc-版) · [iOS 版](#ios-版)
+[官方网站](https://flightlog.henry.cn.eu.org/) · [下载 v2.5.0](https://github.com/henry-ji/flightlog/releases/tag/v2.5.0) · [安装说明](#下载与安装) · [PC 版](#pc-版) · [iOS 版](#ios-版)
 
 ## PC 版
 
@@ -60,10 +60,10 @@
 
 | 平台 | 附件 | 说明 |
 | --- | --- | --- |
-| macOS 14+ Apple Silicon | `FlightLog-2.4.0-mac-arm64.zip` | 解压原生应用，拖入 Applications |
-| Windows 10/11 x64 | `FlightLog-2.4.0-windows-x64-setup.exe` | Tauri NSIS 安装程序，未签名，需要 Microsoft Edge WebView2 |
-| iOS 16+ | `FlightLog-2.4.0-ios.ipa` | **未签名**，需自签后安装（见下） |
-| PC 浏览器 | `FlightLog-2.4.0-pc-browser.zip` | 解压后用 Python 3 运行 `serve.py`，详见包内说明 |
+| macOS 14+ Apple Silicon | `FlightLog-2.5.0-mac-arm64.zip` | 解压原生应用，拖入 Applications |
+| Windows 10/11 x64 | `FlightLog-2.5.0-windows-x64-setup.exe` | Tauri NSIS 安装程序，未签名，需要 Microsoft Edge WebView2 |
+| iOS 16+ | `FlightLog-2.5.0-ios.ipa` | **未签名**，需自签后安装（见下） |
+| PC 浏览器 | `FlightLog-2.5.0-pc-browser.zip` | 解压后用 Python 3 运行 `serve.py`，详见包内说明 |
 
 Windows 客户端使用 Tauri 2、Rust 和 WebView2。运行 `npm.cmd run dist:windows` 生成 NSIS 安装包，详见 [Windows 构建与测试](windows/README.md)。旧版 v1.0.0 的 exe 为历史版本。
 

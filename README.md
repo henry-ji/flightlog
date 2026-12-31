@@ -4,7 +4,7 @@ English · [简体中文](README.zh-CN.md)
 
 Explore your flights on an offline globe, keep a boarding pass for each trip, and see how far you’ve flown each year. Your log stays on your device. You can also sync it across devices through a private GitHub repository you control.
 
-[Official website](https://flightlog.henry.cn.eu.org/) · [Download v2.4.0](https://github.com/henry-ji/flightlog/releases/tag/v2.4.0) · [Installation](#installation) · [Desktop](#desktop) · [iPhone and iPad](#iphone-and-ipad)
+[Official website](https://flightlog.henry.cn.eu.org/) · [Download v2.5.0](https://github.com/henry-ji/flightlog/releases/tag/v2.5.0) · [Installation](#installation) · [Desktop](#desktop) · [iPhone and iPad](#iphone-and-ipad)
 
 ## Desktop
 
@@ -51,10 +51,10 @@ Choose a file from the [latest release](https://github.com/henry-ji/flightlog/re
 
 | Platform | File | How to install |
 | --- | --- | --- |
-| macOS 14+ on Apple Silicon | FlightLog-2.4.0-mac-arm64.zip | Extract the ZIP and move the native app to Applications. It is not Developer ID signed or notarized. |
-| Windows 10/11 x64 | FlightLog-2.4.0-windows-x64-setup.exe | Run the unsigned Tauri NSIS installer. Microsoft Edge WebView2 is required. |
-| iOS 16+ | FlightLog-2.4.0-ios.ipa | Sign the unsigned IPA with AltStore or Sideloadly, or build from source in Xcode. |
-| Desktop browser | FlightLog-2.4.0-pc-browser.zip | Extract the archive and run the local server with Python 3. |
+| macOS 14+ on Apple Silicon | FlightLog-2.5.0-mac-arm64.zip | Extract the ZIP and move the native app to Applications. It is not Developer ID signed or notarized. |
+| Windows 10/11 x64 | FlightLog-2.5.0-windows-x64-setup.exe | Run the unsigned Tauri NSIS installer. Microsoft Edge WebView2 is required. |
+| iOS 16+ | FlightLog-2.5.0-ios.ipa | Sign the unsigned IPA with AltStore or Sideloadly, or build from source in Xcode. |
+| Desktop browser | FlightLog-2.5.0-pc-browser.zip | Extract the archive and run the local server with Python 3. |
 
 ### Windows
 

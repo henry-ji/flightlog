@@ -38,6 +38,27 @@ final class EarthSurface: MTKView {
     var daylight = false
     private var interactive = false
 
+    #if os(macOS)
+    private var renderedBounds = CGSize.zero
+
+    override func layout() {
+        super.layout()
+        if bounds.size != renderedBounds { refreshSurface() }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        refreshSurface()
+    }
+
+    // SwiftUI may supply the camera before AppKit attaches or sizes the view.
+    func refreshSurface() {
+        guard window != nil, resources != nil, !bounds.isEmpty, radius > 0 else { return }
+        update(camera: camera, radius: radius, interactive: interactive)
+        draw()
+    }
+    #endif
+
     func update(camera: GlobeCamera, radius: CGFloat, interactive: Bool) {
         self.camera = camera
         self.radius = radius
@@ -45,6 +66,7 @@ final class EarthSurface: MTKView {
         // Zoomed in, the costly terrain shader fills the viewport. Render only its
         // background at a lower scale in motion; UIKit routes and labels stay sharp.
         #if os(macOS)
+        guard !bounds.isEmpty else { return }
         let native = window?.backingScaleFactor ?? 2
         #else
         let native = max(1, traitCollection.displayScale)
@@ -94,6 +116,9 @@ final class EarthSurface: MTKView {
         buffer.commit()
         buffer.waitUntilScheduled()
         drawable.present()
+        #if os(macOS)
+        renderedBounds = bounds.size
+        #endif
     }
 }
 
