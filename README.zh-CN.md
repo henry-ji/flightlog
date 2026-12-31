@@ -4,7 +4,7 @@
 
 在离线地球上回看飞过的航线，用登机牌记录每一段旅程，按年查看飞行里程、时长和准点率。航班保存在本机，也可以通过自己的 GitHub 私有仓库在电脑和 iPhone 之间同步。
 
-[官方网站](https://flightlog.henry.cn.eu.org/) · [下载 v2.5.0](https://github.com/henry-ji/flightlog/releases/tag/v2.5.0) · [安装说明](#下载与安装) · [PC 版](#pc-版) · [iOS 版](#ios-版)
+[官方网站](https://flightlog.henry.cn.eu.org/) · [下载 v3.0.0](https://github.com/henry-ji/flightlog/releases/tag/v3.0.0) · [安装说明](#下载与安装) · [PC 版](#pc-版) · [iOS 版](#ios-版) · [Android](android/README.md)
 
 ## PC 版
 
@@ -60,10 +60,11 @@
 
 | 平台 | 附件 | 说明 |
 | --- | --- | --- |
-| macOS 14+ Apple Silicon | `FlightLog-2.5.0-mac-arm64.dmg / FlightLog-2.5.0-mac-arm64.zip` | 打开 DMG 或解压 ZIP，拖入 Applications |
-| Windows 10/11 x64 | `FlightLog-2.5.0-windows-x64-setup.exe` | Tauri NSIS 安装程序，未签名，需要 Microsoft Edge WebView2 |
-| iOS 16+ | `FlightLog-2.5.0-ios.ipa` | **未签名**，需自签后安装（见下） |
-| PC 浏览器 | `FlightLog-2.5.0-pc-browser.zip` | 解压后用 Python 3 运行 `serve.py`，详见包内说明 |
+| macOS 14+ Apple Silicon | [FlightLog-3.0.0-mac-arm64.dmg](https://github.com/henry-ji/flightlog/releases/download/v3.0.0/FlightLog-3.0.0-mac-arm64.dmg) / [FlightLog-3.0.0-mac-arm64.zip](https://github.com/henry-ji/flightlog/releases/download/v3.0.0/FlightLog-3.0.0-mac-arm64.zip) | 打开 DMG 或解压 ZIP，拖入 Applications |
+| Windows 10/11 x64 | [FlightLog-3.0.0-windows-x64-setup.exe](https://github.com/henry-ji/flightlog/releases/download/v3.0.0/FlightLog-3.0.0-windows-x64-setup.exe) | Tauri NSIS 安装程序，未签名，需要 Microsoft Edge WebView2 |
+| Android 10+ | [FlightLog-3.0.0-android.apk](https://github.com/henry-ji/flightlog/releases/download/v3.0.0/FlightLog-3.0.0-android.apk) | 下载已签名的 APK 安装。调试版用户请先导出 JSON 备份，再卸载调试版。 |
+| iOS 17+ | [FlightLog-3.0.0-ios.ipa](https://github.com/henry-ji/flightlog/releases/download/v3.0.0/FlightLog-3.0.0-ios.ipa) | **未签名**，需自签后安装（见下） |
+| PC 浏览器 | [FlightLog-3.0.0-pc-browser.zip](https://github.com/henry-ji/flightlog/releases/download/v3.0.0/FlightLog-3.0.0-pc-browser.zip) | 解压后用 Python 3 运行 `serve.py`，详见包内说明 |
 
 Windows 客户端使用 Tauri 2、Rust 和 WebView2。运行 `npm.cmd run dist:windows` 生成 NSIS 安装包，详见 [Windows 构建与测试](windows/README.md)。旧版 v1.0.0 的 exe 为历史版本。
 
@@ -87,7 +88,7 @@ python3 serve.py          # 仅绑定 127.0.0.1:8321
 # 打开 http://127.0.0.1:8321
 ```
 
-serve.py 提供静态页面与磁盘持久化 API（`/api/data`、`/api/settings`、`/api/local`），以及飞常准 / logo 抓取代理。Windows、macOS 与 iOS 客户端均可独立运行。
+serve.py 提供静态页面与磁盘持久化 API（`/api/data`、`/api/settings`、`/api/local`），以及飞常准 / logo 抓取代理。Windows、macOS、Android 与 iOS 客户端均可独立运行。
 
 ## 跨设备同步配置
 
@@ -110,7 +111,7 @@ npm start                 # 启动浏览器版本地服务
 ./package.sh 1.2.0        # 先 bump 版本号（同步 iOS 工程）再打包
 
 # iOS
-open ios/FlightLog.xcodeproj   # Xcode 26+，部署目标 iOS 16+
+open ios/FlightLog.xcodeproj   # Xcode 26+，部署目标 iOS 17+
 swift test --package-path ios # 在 Mac 上运行核心逻辑测试
 node ios/Tools/catalog.cjs    # 仅在更新桌面端内置机场和航司后重新生成 Catalog.json
 ```

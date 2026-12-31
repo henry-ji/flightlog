@@ -85,3 +85,17 @@ final class GeometryTests: XCTestCase {
         }
     }
 }
+
+extension GeometryTests {
+    func testWorkspaceFollowsWindow() {
+        XCTAssertFalse(FlightWorkspace(width: 960, regular: false).wide)
+        XCTAssertFalse(FlightWorkspace(width: 639, regular: true).wide)
+        XCTAssertFalse(FlightWorkspace(width: 1366, regular: true, accessibility: true).wide)
+        for width in [640, 700, 768, 834, 1024, 1079, 1080, 1366] {
+            let layout = FlightWorkspace(width: CGFloat(width), regular: true)
+            XCTAssertEqual(layout.columns, width < 1080 ? 2 : 3)
+            XCTAssertTrue((260...352).contains(layout.sidebar))
+            XCTAssertGreaterThanOrEqual(CGFloat(width) - layout.sidebar - 24, 356)
+        }
+    }
+}

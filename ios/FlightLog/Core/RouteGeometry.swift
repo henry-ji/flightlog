@@ -146,3 +146,21 @@ struct RouteLights {
         }
     }
 }
+
+// Use the window's available space so a split window and the cover display
+// can use the phone UI without relying on a device model or pixel density.
+struct FlightWorkspace: Equatable {
+    let columns: Int
+    let sidebar: CGFloat
+    var wide: Bool { columns > 1 }
+
+    init(width: CGFloat = 0, regular: Bool = false, accessibility: Bool = false) {
+        guard regular, !accessibility, width >= 640 else {
+            columns = 1
+            sidebar = 0
+            return
+        }
+        columns = width >= 1080 ? 3 : 2
+        sidebar = min(352, max(260, (width * 0.36).rounded()))
+    }
+}

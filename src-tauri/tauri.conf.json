@@ -1,6 +1,6 @@
 {
   "productName": "FlightLog",
-  "version": "2.5.0",
+  "version": "3.0.0",
   "identifier": "com.henryji.flightlog",
   "build": {
     "beforeDevCommand": "npm run windows:stage",

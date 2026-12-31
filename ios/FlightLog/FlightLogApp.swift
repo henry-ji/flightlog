@@ -95,6 +95,10 @@ struct FlightHome: View {
     @Environment(\.colorScheme) private var scheme
     @AppStorage("map.style") private var theme = MapTheme.globe
 
+    @Environment(\.verticalSizeClass) private var height
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var windowWidth: CGFloat = 0
+
     private var nativeSheet: Binding<FlightNavigation.Sheet?> {
         Binding(
             get: { navigation.mapRoute == nil ? navigation.sheet : nil },
@@ -115,6 +119,16 @@ struct FlightHome: View {
             InsightsScreen()
                 .environment(\.horizontalSizeClass, width)
                 .tabItem { Label(L("总结"), systemImage: "chart.bar.fill") }.tag(FlightNavigation.Tab.insights)
+        }
+        .environment(\.flightWorkspace, FlightWorkspace(width: windowWidth,
+            regular: width == .regular && height != .compact, accessibility: typeSize.isAccessibilitySize))
+        .background {
+            if width == .regular {
+                GeometryReader { proxy in
+                    Color.clear.onAppear { windowWidth = proxy.size.width }
+                        .onChange(of: proxy.size.width) { windowWidth = $0 }
+                }
+            }
         }
         // Keep tabs on the bottom on iPad, without changing the page's own size class.
         .environment(\.horizontalSizeClass, .compact)

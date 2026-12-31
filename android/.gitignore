@@ -1,0 +1,10 @@
+.tools/
+.gradle/
+.kotlin/
+.idea/
+local.properties
+**/build/
+*.jks
+*.keystore
+!app/src/main/java/com/henryji/flightlog/data/
+.signing/

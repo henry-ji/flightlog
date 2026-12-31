@@ -4,6 +4,7 @@ import Charts
 struct InsightsScreen: View {
     @EnvironmentObject private var store: FlightStore
     @EnvironmentObject private var navigation: FlightNavigation
+    @Environment(\.flightWorkspace) private var layout
     @State private var year = ""
     @Environment(\.accessibilityReduceMotion) private var reduced
 
@@ -30,17 +31,24 @@ struct InsightsScreen: View {
                                 Image(systemName: "chevron.down").font(.caption.bold())
                             }.font(.subheadline.bold()).padding(.horizontal, 14).frame(minHeight: 42).glass()
                         }
-                        DistanceHero(stats: stats).liftIn()
-                        footprint(stats).liftIn(1)
-                        TrendChart(stats: stats, year: year).id(year).liftIn(2)
-                        punctuality(stats).liftIn(3)
-                        RankingCard(title: L("航空公司"), symbol: "airplane", groups: stats.airlines, kind: .airline).liftIn(4)
-                        RankingCard(title: L("常用机场"), symbol: "mappin.and.ellipse", groups: stats.airports, kind: .airport)
-                        RankingCard(title: L("高频航线"), symbol: "point.topleft.down.curvedto.point.bottomright.up",
-                                    groups: stats.routes, kind: .route)
-                        fleet(stats)
-                        highlights(stats)
-                    }.page().padding(.vertical, 12)
+                        if layout.wide {
+                            dashboard(stats)
+                        } else {
+                            DistanceHero(stats: stats).liftIn()
+                            footprint(stats).liftIn(1)
+                            TrendChart(stats: stats, year: year).id(year).liftIn(2)
+                            punctuality(stats).liftIn(3)
+                            RankingCard(title: L("航空公司"), symbol: "airplane", groups: stats.airlines, kind: .airline).liftIn(4)
+                            RankingCard(title: L("常用机场"), symbol: "mappin.and.ellipse", groups: stats.airports, kind: .airport)
+                            RankingCard(title: L("高频航线"), symbol: "point.topleft.down.curvedto.point.bottomright.up",
+                                        groups: stats.routes, kind: .route)
+                            fleet(stats)
+                            highlights(stats)
+                        }
+                    }
+                    .frame(maxWidth: layout.wide ? 1480 : 780)
+                    .padding(.horizontal, 16).frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
                         .animation(reduced ? nil : .easeInOut(duration: 0.35), value: year)
                 }
             }
@@ -49,6 +57,35 @@ struct InsightsScreen: View {
             .toolbar { PageActions() }
             .onChange(of: store.stats.periods.map(\.id)) { if !$0.contains(year) { year = "" } }
         }
+    }
+
+    private func dashboard(_ stats: Insights) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(spacing: 16) {
+                DistanceHero(stats: stats)
+                TrendChart(stats: stats, year: year).id(year)
+                if layout.columns == 2 { footprint(stats); fleet(stats) }
+                highlights(stats)
+            }.frame(maxWidth: .infinity)
+            VStack(spacing: 16) {
+                if layout.columns == 3 { footprint(stats) } else { punctuality(stats) }
+                RankingCard(title: L("航空公司"), symbol: "airplane", groups: stats.airlines, kind: .airline)
+                RankingCard(title: L("常用机场"), symbol: "mappin.and.ellipse", groups: stats.airports, kind: .airport)
+                if layout.columns == 2 { routes(stats) }
+            }.frame(maxWidth: .infinity)
+            if layout.columns == 3 {
+                VStack(spacing: 16) {
+                    punctuality(stats)
+                    routes(stats)
+                    fleet(stats)
+                }.frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private func routes(_ stats: Insights) -> some View {
+        RankingCard(title: L("高频航线"), symbol: "point.topleft.down.curvedto.point.bottomright.up",
+                    groups: stats.routes, kind: .route)
     }
 
     func footprint(_ stats: Insights) -> some View {
