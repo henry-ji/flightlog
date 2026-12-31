@@ -2,57 +2,18 @@
   "name": "flightlog",
   "version": "2.5.0",
   "description": "航迹 FlightLog · 个人飞行日志",
-  "main": "electron/main.js",
   "author": "henry_ji",
   "license": "MIT",
   "scripts": {
-    "start": "electron .",
-    "dist:mac": "electron-builder --mac",
+    "start": "python3 serve.py",
     "windows:stage": "node windows/stage.cjs",
     "windows:dev": "npm exec --yes --package=@tauri-apps/cli@2 -- tauri dev",
     "dist:windows": "npm exec --yes --package=@tauri-apps/cli@2 -- tauri build",
-    "test:windows": "node --test tests/windows.test.cjs"
+    "test:windows": "node --test tests/windows.test.cjs",
+    "test": "node --test tests/*.test.js tests/*.test.cjs",
+    "test:ui": "node tests/route-drawer.browser.cjs"
   },
   "devDependencies": {
-    "electron": "^33.2.0",
-    "electron-builder": "^26.0.12"
-  },
-  "build": {
-    "appId": "com.henryji.flightlog",
-    "productName": "航迹",
-    "artifactName": "FlightLog-${version}-${os}-${arch}.${ext}",
-    "directories": {
-      "output": "dist",
-      "buildResources": "build"
-    },
-    "files": [
-      "index.html",
-      "styles.css",
-      "js/**/*",
-      "vendor/**/*",
-      "ios/FlightLog/LandMask.png",
-      "electron/**/*",
-      "package.json"
-    ],
-    "asar": true,
-    "mac": {
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "arm64"
-          ]
-        }
-      ],
-      "category": "public.app-category.travel",
-      "icon": "build/icon.png",
-      "identity": null
-    }
+    "playwright-core": "1.66.1"
   }
 }

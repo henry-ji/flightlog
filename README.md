@@ -51,7 +51,7 @@ Choose a file from the [latest release](https://github.com/henry-ji/flightlog/re
 
 | Platform | File | How to install |
 | --- | --- | --- |
-| macOS 14+ on Apple Silicon | FlightLog-2.5.0-mac-arm64.zip | Extract the ZIP and move the native app to Applications. It is not Developer ID signed or notarized. |
+| macOS 14+ on Apple Silicon | FlightLog-2.5.0-mac-arm64.dmg / FlightLog-2.5.0-mac-arm64.zip | Open the DMG or extract the ZIP and move the native app to Applications. It is not Developer ID signed or notarized. |
 | Windows 10/11 x64 | FlightLog-2.5.0-windows-x64-setup.exe | Run the unsigned Tauri NSIS installer. Microsoft Edge WebView2 is required. |
 | iOS 16+ | FlightLog-2.5.0-ios.ipa | Sign the unsigned IPA with AltStore or Sideloadly, or build from source in Xcode. |
 | Desktop browser | FlightLog-2.5.0-pc-browser.zip | Extract the archive and run the local server with Python 3. |
@@ -78,9 +78,10 @@ In settings, connect GitHub with a personal access token that can access your pr
 
 ```sh
 npm ci
-npm start
-node --test tests/*.test.js
-npm run dist:mac # legacy Electron
+npm start # local browser server
+npm test
+npm run test:ui # requires Microsoft Edge
+./mac/package.sh # native DMG and ZIP
 ./mac/build.sh # native Apple silicon app
 swift test --package-path ios
 ./package.sh
@@ -88,7 +89,7 @@ swift test --package-path ios
 
 For iOS, open `ios/FlightLog.xcodeproj` in Xcode 26 or later, select your team under Signing & Capabilities and run on your device. The packaging script creates the macOS archives and an unsigned IPA in `dist/` on a Mac with Xcode installed.
 
-The browser, Windows Tauri client, and legacy Electron client share `index.html`, `styles.css` and `js/`. The native iOS app lives in `ios/FlightLog/`; the native macOS client is in `mac/` and shares Swift flight logic. After updating the built-in desktop airport or airline catalog, run `node ios/Tools/catalog.cjs` to regenerate the iOS catalog.
+The browser and Windows Tauri client share `index.html`, `styles.css` and `js/`. The native iOS app lives in `ios/FlightLog/`; the native macOS client is in `mac/` and shares Swift flight logic. After updating the built-in desktop airport or airline catalog, run `node ios/Tools/catalog.cjs` to regenerate the iOS catalog.
 
 ## Privacy and credits
 

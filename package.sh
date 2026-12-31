@@ -11,13 +11,7 @@ if [[ -n "${1:-}" && ! "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "版本号格式应为 x.y.z，收到: $1"; exit 1
 fi
 if [[ -n "${1:-}" ]]; then
-  python3 - "$1" <<'EOF'
-import json, sys
-p = "package.json"
-d = json.load(open(p))
-d["version"] = sys.argv[1]
-open(p, "w").write(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
-EOF
+  npm version "$1" --no-git-tag-version --allow-same-version --ignore-scripts
 fi
 VER=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
 python3 - "$VER" <<'EOF'
@@ -28,19 +22,10 @@ open(p, "w").write(re.sub(r"MARKETING_VERSION = [^;]+;", "MARKETING_VERSION = %s
 EOF
 echo "==> 打包 v${VER}（macOS + iOS，不含 Windows）"
 
-if [[ ! -d node_modules/electron ]]; then
-  echo "==> 安装依赖（npmmirror）"
-  npm install --registry=https://registry.npmmirror.com
-fi
-
-mkdir -p dist
+echo "==> 原生 macOS DMG + ZIP"
+./mac/package.sh
 TMP=$(mktemp -d /tmp/flightlog-pack.XXXXXX)
 trap 'rm -rf "$TMP"' EXIT
-
-echo "==> macOS dmg + zip（electron-builder，镜像下载）"
-ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ \
-ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ \
-npm run dist:mac
 
 if command -v xcodebuild >/dev/null 2>&1; then
   echo "==> iOS 未签名 archive"

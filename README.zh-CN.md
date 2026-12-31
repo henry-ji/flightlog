@@ -43,7 +43,7 @@
 - **航班查询**：默认飞常准 VariFlight MCP（覆盖一年前历史航班），额度耗尽自动回退 AeroDataBox（近一年）；返回计划 / 实际时刻、机型、机号、航站楼；未收录机场自动调用飞常准预填名称与经纬度；航司 logo 自动抓取缓存。
 - **自定义收录**：未收录航司 / 机场可在表单内直接收录与事后编辑；航司主题色取色器实时生效。
 - **跨设备同步**：以 GitHub **私有仓库**为后端，航班按 id + 更新时间合并、删除跨设备生效、字典字段整表合并、冲突自动重试；查询 Key 与 GitHub PAT **仅存本机**，绝不进入仓库。
-- **跨端兼容**。iOS 使用 SwiftUI 和 UIKit，macOS 提供原生版和 Electron 版，Windows 使用 Tauri 2，浏览器可配合本地服务运行。各端共用航班 JSON 格式和同步协议。
+- **跨端兼容**。iOS 使用 SwiftUI 和 UIKit，macOS 提供原生版，Windows 使用 Tauri 2，浏览器可配合本地服务运行。各端共用航班 JSON 格式和同步协议。
 - **本机备份**。航班记录原子写入本机磁盘，自动轮换保留最近 40 份备份。iOS 支持在设置里恢复历史版本、导入和导出 JSON、导出 Excel 行程。
 
 ## iOS 操作与数据迁移
@@ -60,7 +60,7 @@
 
 | 平台 | 附件 | 说明 |
 | --- | --- | --- |
-| macOS 14+ Apple Silicon | `FlightLog-2.5.0-mac-arm64.zip` | 解压原生应用，拖入 Applications |
+| macOS 14+ Apple Silicon | `FlightLog-2.5.0-mac-arm64.dmg / FlightLog-2.5.0-mac-arm64.zip` | 打开 DMG 或解压 ZIP，拖入 Applications |
 | Windows 10/11 x64 | `FlightLog-2.5.0-windows-x64-setup.exe` | Tauri NSIS 安装程序，未签名，需要 Microsoft Edge WebView2 |
 | iOS 16+ | `FlightLog-2.5.0-ios.ipa` | **未签名**，需自签后安装（见下） |
 | PC 浏览器 | `FlightLog-2.5.0-pc-browser.zip` | 解压后用 Python 3 运行 `serve.py`，详见包内说明 |
@@ -97,9 +97,11 @@ serve.py 提供静态页面与磁盘持久化 API（`/api/data`、`/api/settings
 
 ```bash
 # 桌面端（依赖走 npmmirror 镜像可选）
-npm install
-npm start                 # 开发运行
-npm run dist:mac          # 旧版 Electron macOS dmg + zip (arm64)
+npm ci
+npm test
+npm run test:ui           # 需要 Microsoft Edge
+npm start                 # 启动浏览器版本地服务
+./mac/package.sh          # 原生 macOS DMG + ZIP
 ./mac/build.sh            # 原生 macOS 应用
 # Windows 上执行 npm.cmd run dist:windows
 
@@ -119,7 +121,6 @@ node ios/Tools/catalog.cjs    # 仅在更新桌面端内置机场和航司后重
 index.html / styles.css      桌面端和浏览器界面
 js/                          airports 数据库 / 数据与存储 / 统计 / GitHub 同步 / 应用逻辑
 vendor/                      Leaflet 1.9.4 与航司 logo
-electron/                    旧 Electron 主进程与 preload（磁盘桥 + 白名单代理）
 mac/                         原生 macOS SwiftUI 界面
 src-tauri/ / windows/        Windows Tauri 后端、桥接及界面
 ios/FlightLog/               原生应用、导航、状态管理与打包资源

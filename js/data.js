@@ -75,7 +75,7 @@ async function fetchLogoNative(code) {
 const STORE_KEY = "flightlog.v1";
 const SETTINGS_KEY = "flightlog.settings.v1";
 const DATA_FILE = "data/flightlog.json";
-/* iOS 壳在 documentStart 注入 window.flightlogNative（read/write/fetch）；PC 为 null */
+/* Windows Tauri 桥提供 read、write 和 fetch，浏览器使用本地服务 */
 const NATIVE = (typeof window !== "undefined" && window.flightlogNative) || null;
 
 function loadState() {

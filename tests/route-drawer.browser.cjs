@@ -1,8 +1,6 @@
-// Run with node_modules/.bin/electron tests/route-drawer.electron.cjs
-const { app, BrowserWindow, ipcMain, session } = require("electron");
+const { chromium } = require("playwright-core");
+const { pathToFileURL } = require("node:url");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const root = path.resolve(__dirname, "..");
 const trip = { dep: "PEK", arr: "SHA", depTime: "09:15", arrTime: "11:30", airline: "CA", aircraft: "A320", reg: "B-1234" };
@@ -12,12 +10,6 @@ const flights = [
   { ...trip, id: "other", num: "CA1315", date: "2026-04-01", arr: "CAN" },
   { ...trip, id: "unrelated", num: "CA1837", date: "2026-05-02", dep: "CAN", note: "PEK" }
 ];
-
-// Use the real preload with a disposable profile and read-only, offline fixtures.
-app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "flightlog-drawer-")));
-ipcMain.handle("fl:read", (_, channel) => ({ text: JSON.stringify(channel === "data" ? { flights } : {}) }));
-ipcMain.handle("fl:offline-land-mask", () =>
-  "data:image/png;base64," + fs.readFileSync(path.join(root, "ios/FlightLog/LandMask.png")).toString("base64"));
 
 async function exercise() {
   const waitFor = async fn => {
@@ -130,15 +122,23 @@ async function exercise() {
   return { globeStyles, streetStyles: await mapStyles(), airport, airportBack, offline, detail, restored, online, filteredAirport, afterSync, mapStyle, logStyle, log };
 }
 
-app.whenReady().then(async () => {
-  session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] },
-    (_, done) => done({ cancel: true }));
-  const win = new BrowserWindow({ show: false, width: 1280, height: 800, webPreferences: {
-    additionalArguments: ["--flightlog-language=fr-FR"],
-    preload: path.join(root, "electron/preload.js"), sandbox: true, contextIsolation: true, backgroundThrottling: false
-  } });
-  await win.loadFile(path.join(root, "index.html"));
-  const run = code => win.webContents.executeJavaScript(code);
+async function testDrawer(browser) {
+  const page = await browser.newPage({locale: "fr-FR", viewport: {width: 1280, height: 800}});
+  await page.route(/^https?:/, route => route.abort());
+  await page.addInitScript(rows => {
+    window.flightlogNative = {
+      systemLanguage: "fr-FR",
+      read: async channel => ({text: JSON.stringify(channel === "data" ? {flights: rows} : {})}),
+      write: async () => ({ok: true}),
+      fetch: async () => ({ok: false}),
+    };
+  }, flights);
+  const load = async () => {
+    await page.goto(pathToFileURL(path.join(root, "index.html")).href);
+    await page.waitForFunction(() => document.querySelector('input[name="language"]:checked'));
+  };
+  await load();
+  const run = code => page.evaluate(code);
   const selectLanguage = choice => run(`document.querySelector('input[name="language"][value="${choice}"]').click()`);
   const currentLanguage = () => run('[document.documentElement.lang, languagePicker.querySelector(":checked").value]');
   assert.deepEqual(await currentLanguage(), ["en", "auto"]);
@@ -152,12 +152,12 @@ app.whenReady().then(async () => {
   await selectLanguage("zh-Hans");
   assert.deepEqual(await currentLanguage(), ["zh-Hans", "zh-Hans"]);
   assert.equal(await run('document.querySelector(".hud-lab").textContent'), "段航程");
-  await win.loadFile(path.join(root, "index.html"));
+  await page.reload();
   assert.deepEqual(await currentLanguage(), ["zh-Hans", "zh-Hans"]);
   await selectLanguage("auto");
   assert.deepEqual(await currentLanguage(), ["en", "auto"]);
   await selectLanguage("zh-Hans");
-  const result = await win.webContents.executeJavaScript("(" + exercise.toString() + ")()");
+  const result = await page.evaluate(exercise);
   assert.deepEqual(result.globeStyles, result.streetStyles);
   assert.deepEqual(result.airport, ["map", ["other", "back", "out"], "3 段航班 · 出发 2 段 · 到达 1 段"]);
   assert.deepEqual(result.airportBack, [["other", "back", "out"], "other"]);
@@ -174,21 +174,23 @@ app.whenReady().then(async () => {
     await run(`switchView("map"); setBasemap("${base}"); openMapDrawer("PEK");`);
     const position = base === "globe" ? "offlineGlobe.getCamera()" : "map.getCenter()";
     const point = { x: 280, y: 360 };
-    const send = (type, x = point.x) => win.webContents.sendInputEvent({
-      ...point, x, type, button: "left", clickCount: 1, modifiers: type === "mouseMove" ? ["leftButtonDown"] : []
-    });
+    const send = async (type, x = point.x) => {
+      await page.mouse.move(x, point.y);
+      if (type === "mouseDown") await page.mouse.down();
+      if (type === "mouseUp") await page.mouse.up();
+    };
     const settle = () => new Promise(resolve => setTimeout(resolve, 180));
     await settle();
     await run('new Promise(resolve => { const check = () => Motion.value(drawerEl, "x") === 0 ? resolve() : requestAnimationFrame(check); check(); })');
     const left = await run('drawerEl.getBoundingClientRect().left');
     point.x = Math.round(left + 120);
     point.y = 60;
-    send("mouseDown");
+    await send("mouseDown");
     for (const dx of [-60, 180]) {
-      send("mouseMove", point.x + dx);
+      await send("mouseMove", point.x + dx);
       assert.equal(await run("drawerEl.getBoundingClientRect().left"), left);
     }
-    send("mouseUp", point.x + 180);
+    await send("mouseUp", point.x + 180);
     assert.ok(await run("!!drawerList"));
     point.x = 280;
     point.y = 360;
@@ -197,19 +199,24 @@ app.whenReady().then(async () => {
     await settle();
     const moved = await run(position);
     assert.notDeepEqual(moved, initial);
-    send("mouseDown");
-    send("mouseMove", 310);
-    send("mouseMove", 350);
+    await send("mouseDown");
+    await send("mouseMove", 310);
+    await send("mouseMove", 350);
     await settle();
-    send("mouseUp", 350);
+    await send("mouseUp", 350);
     await settle();
     assert.notDeepEqual(await run(position), moved);
     assert.ok(await run("!!drawerList"));
-    send("mouseDown");
-    send("mouseUp");
+    await send("mouseDown");
+    await send("mouseUp");
     await settle();
     assert.equal(await run("drawerList"), null);
   }
   console.log("Airport, route and log drawer navigation, filtering, sync and glass passed");
-  app.exit(0);
-}).catch(err => { console.error(err); app.exit(1); });
+}
+
+chromium.launch(process.env.FLIGHTLOG_BROWSER === "chromium" ? {} : { channel: process.env.FLIGHTLOG_BROWSER || "msedge" })
+  .then(async browser => {
+    try { await testDrawer(browser); } finally { await browser.close(); }
+  })
+  .catch(error => { console.error(error); process.exitCode = 1; });

@@ -3,7 +3,7 @@
 (() => {
   // The IPC bridge identifies a desktop shell, not a WebKit renderer.
   const webkit = CSS.supports("-webkit-touch-callout", "none") ||
-    (/Safari\//.test(navigator.userAgent) && !/(Chrome|Chromium|Edg|Electron)\//.test(navigator.userAgent));
+    (/Safari\//.test(navigator.userAgent) && !/(Chrome|Chromium|Edg)\//.test(navigator.userAgent));
   const canvasFallback = webkit || !CSS.supports("backdrop-filter", "url(#lens)");
   document.documentElement.classList.toggle("lg-canvas-fallback", canvasFallback);
   const make = (tag, attrs) => {

@@ -398,12 +398,9 @@ function setBasemap(key, save = false) {
   renderGestureHint();
   $("btn-pan-dir").hidden = offline;
   if (offline) {
-    const native = window.flightlogNative;
-    const textureURL = typeof native?.getOfflineLandMask === "function"
-      ? native.getOfflineLandMask() : "ios/FlightLog/LandMask.png";
     try {
       offlineGlobe = new OfflineGlobeMap($("offline-map"), {
-        textureURL, camera: offlineCamera, panDirection: () => settings.panDir,
+        textureURL: "ios/FlightLog/LandMask.png", camera: offlineCamera, panDirection: () => settings.panDir,
         tooltip: globeTooltip, select: selectGlobeFeature,
         onEmptyClick: clearMapSelection
       });

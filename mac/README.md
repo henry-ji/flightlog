@@ -9,7 +9,7 @@ open "dist/FlightLog Native.app"
 swift test --package-path ios
 ```
 
-应用按当前 Mac 架构构建，仅作本机签名。使用 SwiftUI 浮动玻璃侧栏、AppKit 指针事件、Metal 离线地球和 MapKit 在线地图，与 iOS 共享 FlightStore 和 Core。原 Electron 打包脚本保持独立。
+应用按当前 Mac 架构构建，仅作本机签名。使用 SwiftUI 浮动玻璃侧栏、AppKit 指针事件、Metal 离线地球和 MapKit 在线地图，与 iOS 共享 FlightStore 和 Core。运行 `./mac/package.sh` 生成原生 DMG 和 ZIP。
 
 在线地图通过 MapKit 处理平移、缩放和坐标投影，使用 macOS 自带的 libcurl 请求 Esri World Street Map 和 World Imagery。切换至在线地图会向 Esri 发送当前地图区域的瓦片坐标。图片仅在内存中缓存。网络不可用时可切换到离线地球。
 

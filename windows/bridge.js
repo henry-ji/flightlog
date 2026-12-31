@@ -13,7 +13,6 @@
       } catch (error) { return {ok:false, error:String(error)}; }
     },
     fetch: req => invoke("request", {req}),
-    getOfflineLandMask: () => "ios/FlightLog/LandMask.png",
     exportExcel: save,
     exportJson: save
   });

@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(all(not(debug_assertions), not(test)), windows_subsystem = "windows")]
 mod store;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};

@@ -1286,7 +1286,7 @@ body:has(.drawer.show) #view-log {
 }
 
 /* 航迹共用视觉层：对齐 SwiftUI 的 SkyBackground、卡片和地图浮动工具。
-   Browser 与 Electron 共用这些样式；保留既有玻璃降级和交互逻辑。 */
+   浏览器与 Windows 共用这些样式；保留既有玻璃降级和交互逻辑。 */
 @media screen {
   :root {
     --ink: #080f1b;
