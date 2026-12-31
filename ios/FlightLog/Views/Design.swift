@@ -89,10 +89,6 @@ extension View {
     }
 
     func card(_ radius: CGFloat = 24) -> some View {
-        modifier(PanelStyle(radius: radius))
-    }
-
-    fileprivate func deckCard(_ radius: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return self.background(Color.deck, in: shape)
             .overlay(shape.stroke(.primary.opacity(0.065), lineWidth: 0.8))
@@ -342,31 +338,5 @@ private struct MapRouteFrost {
         let t = Double(min(1, max(0, progress)))
         light = 0.22 + 0.08 * t
         full = 0.72 * t
-    }
-}
-
-private enum WorkspaceKey: EnvironmentKey {
-    static let defaultValue = FlightWorkspace()
-}
-
-extension EnvironmentValues {
-    var flightWorkspace: FlightWorkspace {
-        get { self[WorkspaceKey.self] }
-        set { self[WorkspaceKey.self] = newValue }
-    }
-}
-
-private struct PanelStyle: ViewModifier {
-    @Environment(\.flightWorkspace) var layout
-    @Environment(\.accessibilityReduceTransparency) var opaque
-    @Environment(\.colorSchemeContrast) var contrast
-    let radius: CGFloat
-
-    func body(content: Content) -> some View {
-        if layout.wide && !opaque && contrast != .increased {
-            content.glass(radius)
-        } else {
-            content.deckCard(radius)
-        }
     }
 }

@@ -150,17 +150,29 @@ struct RouteLights {
 // Use the window's available space so a split window and the cover display
 // can use the phone UI without relying on a device model or pixel density.
 struct FlightWorkspace: Equatable {
-    let columns: Int
     let sidebar: CGFloat
-    var wide: Bool { columns > 1 }
+    var wide: Bool { sidebar > 0 }
 
-    init(width: CGFloat = 0, regular: Bool = false, accessibility: Bool = false) {
-        guard regular, !accessibility, width >= 640 else {
-            columns = 1
-            sidebar = 0
-            return
-        }
-        columns = width >= 1080 ? 3 : 2
-        sidebar = min(352, max(260, (width * 0.36).rounded()))
+    init(width: CGFloat, regular: Bool, accessibility: Bool = false) {
+        sidebar = regular && !accessibility && width >= 640
+            ? min(336, max(260, (width * 0.38).rounded())) : 0
+    }
+}
+
+// Both the Mac pointer and iPad touch handle measure downward travel
+// from the top of a fixed, bottom-anchored panel.
+struct FlightPanelTravel {
+    let height: CGFloat
+    let compact: CGFloat
+    var range: CGFloat { max(0, height - compact) }
+
+    func distance(collapsed: Bool, translation: CGFloat) -> CGFloat {
+        min(range, max(0, (collapsed ? range : 0) + translation))
+    }
+
+    func settled(collapsed: Bool, translation: CGFloat, tapped: Bool) -> Bool {
+        if tapped { return !collapsed }
+        guard abs(translation) > min(120, range * 0.25) else { return collapsed }
+        return translation > 0
     }
 }

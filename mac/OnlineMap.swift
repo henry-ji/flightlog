@@ -1,6 +1,7 @@
 import MapKit
 import SwiftUI
 
+#if os(macOS)
 private final class EsriTiles: MKTileOverlay {
     private static let queue: OperationQueue = {
         let queue = OperationQueue()
@@ -44,13 +45,36 @@ private final class EsriTiles: MKTileOverlay {
     }
 }
 
+typealias OnlineRepresentable = NSViewRepresentable
+typealias OnlineTap = NSClickGestureRecognizer
+#else
+typealias OnlineRepresentable = UIViewRepresentable
+typealias OnlineTap = UITapGestureRecognizer
+
+private final class EsriTiles: MKTileOverlay {
+    var onFailure: (@MainActor @Sendable (MKMapRect) -> Void)?
+
+    override func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) {
+        let failure = onFailure
+        super.loadTile(at: path) { data, error in
+            result(data, error)
+            if error != nil {
+                let side = MKMapSize.world.width / pow(2, Double(path.z))
+                let area = MKMapRect(x: Double(path.x) * side, y: Double(path.y) * side, width: side, height: side)
+                Task { @MainActor in failure?(area) }
+            }
+        }
+    }
+}
+#endif
+
 struct MapTarget {
     let id = UUID()
     let rect: MKMapRect
     var exact = false
 }
 
-struct OnlineMap: NSViewRepresentable {
+struct OnlineMap: OnlineRepresentable {
     let zoom: ButtonZoom
     let style: Int
     let sidebarWidth: CGFloat
@@ -73,6 +97,20 @@ struct OnlineMap: NSViewRepresentable {
             return MKOverlayRenderer(overlay: overlay)
         }
 
+        #if os(iOS)
+        func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) {
+            guard parent.zoom.running else { return }
+            for view in [mapView] + mapView.subviews {
+                for gesture in view.gestureRecognizers ?? [] {
+                    if gesture.state == .began || gesture.state == .changed {
+                        parent.zoom.stop()
+                        return
+                    }
+                }
+            }
+        }
+        #endif
+
         private var pendingViewport = false
 
         func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) {
@@ -90,33 +128,62 @@ struct OnlineMap: NSViewRepresentable {
             }
         }
 
-        @objc func clicked(_ gesture: NSClickGestureRecognizer) {
+        @objc func clicked(_ gesture: OnlineTap) {
             guard let view = gesture.view else { return }
             var point = gesture.location(in: view)
+            #if os(macOS)
             if !view.isFlipped { point.y = view.bounds.height - point.y }
+            #endif
             parent.tap(point)
         }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    func makeNSView(context: Context) -> MKMapView {
+    #if os(macOS)
+    func makeNSView(context: Context) -> MKMapView { makeMap(context) }
+    func updateNSView(_ map: MKMapView, context: Context) { updateMap(map, context) }
+    #else
+    func makeUIView(context: Context) -> MKMapView { makeMap(context) }
+    func updateUIView(_ map: MKMapView, context: Context) { updateMap(map, context) }
+    #endif
+
+    private func makeMap(_ context: Context) -> MKMapView {
         let map = MKMapView()
         map.delegate = context.coordinator
         map.isPitchEnabled = false
         map.isRotateEnabled = false
         zoom.surface = map
+        #if os(macOS)
         map.showsZoomControls = false
+        #else
+        map.isMultipleTouchEnabled = true
+        map.showsTraffic = false
+        #endif
         map.showsCompass = false
-        map.addGestureRecognizer(
-            NSClickGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.clicked(_:))))
+        let tap = OnlineTap(target: context.coordinator, action: #selector(Coordinator.clicked(_:)))
+        #if os(iOS)
+        tap.cancelsTouchesInView = false
+        for case let other as UITapGestureRecognizer in map.gestureRecognizers ?? [] where other.numberOfTapsRequired > 1 {
+            tap.require(toFail: other)
+        }
+        #endif
+        map.addGestureRecognizer(tap)
         return map
     }
 
-    func updateNSView(_ map: MKMapView, context: Context) {
+    private func updateMap(_ map: MKMapView, _ context: Context) {
         let coordinator = context.coordinator
         coordinator.parent = self
-        if coordinator.style != style || coordinator.reload != reload {
+        #if os(iOS)
+        map.overrideUserInterfaceStyle = style == 3 ? .dark : .unspecified
+        if style == 3 {
+            if let old = coordinator.layer { map.removeOverlay(old) }
+            coordinator.layer = nil
+            coordinator.style = style
+        }
+        #endif
+        if style != 3 && (coordinator.style != style || coordinator.reload != reload) {
             coordinator.reload = reload
             if let old = coordinator.layer { map.removeOverlay(old) }
             let service = style == 2 ? "World_Imagery" : "World_Street_Map"
@@ -143,7 +210,7 @@ struct OnlineMap: NSViewRepresentable {
                 guard let map, coordinator.targetID == target.id else { return }
                 map.setVisibleMapRect(
                     target.rect,
-                    edgePadding: target.exact ? NSEdgeInsets() : NSEdgeInsets(top: 85, left: sidebarWidth + 48, bottom: 110, right: 65),
+                    edgePadding: target.exact ? AtlasInsets() : AtlasInsets(top: 85, left: sidebarWidth + 48, bottom: 110, right: 65),
                     animated: false)
                 coordinator.mapViewDidChangeVisibleRegion(map)
             }

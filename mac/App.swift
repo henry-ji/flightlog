@@ -4,6 +4,7 @@ func T(_ chinese: String, _ english: String) -> String {
     Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true ? chinese : english
 }
 
+#if os(macOS)
 struct Frost: ViewModifier {
     let radius: CGFloat
     @Environment(\.accessibilityReduceTransparency) var opaque
@@ -108,6 +109,12 @@ private struct InsightsCommands: Commands {
     }
 }
 
+#else
+extension View {
+    func panel(_ radius: CGFloat = 18) -> some View { modifier(TabletGlass(radius: radius)) }
+}
+#endif
+
 struct Workspace: View {
     @EnvironmentObject var store: FlightStore
     @State var query = FlightQuery()
@@ -119,7 +126,14 @@ struct Workspace: View {
     @State var stats = false
     @State private var collapsed = false
     @FocusState private var searching: Bool
+    #if os(iOS)
+    let panelWidth: CGFloat
+    @EnvironmentObject private var navigation: FlightNavigation
+    @State private var settings = false
+    @State private var detail: Flight?
+    #else
     private let panelWidth: CGFloat = 336
+    #endif
     @AppStorage("mapStyle") var style = 0
     @AppStorage("theme") var theme = 0
 
@@ -213,8 +227,15 @@ struct Workspace: View {
                             systemName: query.year + query.airline == ""
                                 ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                     }
+                    #if os(macOS)
                     .menuStyle(.borderlessButton).fixedSize()
-                }.padding(.horizontal, 18).padding(.vertical, 12)
+                    #else
+                    .font(.title3).frame(width: 44, height: 44)
+                    #endif
+                }.padding(.horizontal, 18)
+                #if os(macOS)
+                .padding(.vertical, 12)
+                #endif
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 12) {
@@ -225,7 +246,12 @@ struct Workspace: View {
                                 } label: {
                                     Pass(f: f, catalog: store.catalog, active: selected?.id == f.id)
                                 }.buttonStyle(.plain).id(f.id)
-                                    .contextMenu { Button(L("编辑")) { editor = f } }
+                                    .contextMenu {
+                                        #if os(iOS)
+                                        Button(L("航班详情")) { detail = f }
+                                        #endif
+                                        Button(L("编辑")) { editor = f }
+                                    }
                             }
                         }.padding(.horizontal, 12).padding(.vertical, 5)
                     }.onChange(of: selected?.id) { if let selected { proxy.scrollTo(selected.id, anchor: .top) } }
@@ -275,6 +301,11 @@ struct Workspace: View {
                     )
                     .overlay(alignment: .bottom) {
                         if let f = selected {
+                            #if os(iOS)
+                            TabletFlightActions(flight: f, inspect: { detail = f }, replay: { choose(f) },
+                                                edit: { editor = f }, close: { choose(nil) })
+                                .padding(.leading, panelWidth + 20).padding(.trailing, 76).padding(.bottom, 36)
+                            #else
                             HStack(spacing: 14) {
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text("\(f.num)   \(f.dep) → \(f.arr)").font(.headline)
@@ -297,11 +328,20 @@ struct Workspace: View {
                                 }
                             }.buttonStyle(.borderless).padding(16).panel(24).padding(.bottom, 20).padding(
                                 .leading, panelWidth + 16)
+                            #endif
                         }
                     }
                 }
                 sidebar(shown, height: max(68, geo.size.height - 16)).padding(8)
             }.frame(width: geo.size.width, height: geo.size.height, alignment: .bottomLeading)
+                #if os(iOS)
+                .overlay(alignment: .topTrailing) {
+                    if !stats {
+                        TabletMapTools(style: $style, settings: $settings)
+                            .padding(.leading, panelWidth + 24).padding(.trailing, 12).padding(.top, 8)
+                    }
+                }
+                #else
                 .navigationTitle(T("航迹", "FlightLog"))
                 .toolbar {
                     if !stats {
@@ -317,16 +357,42 @@ struct Workspace: View {
                     }
                     ToolbarItem { SettingsLink { Label(T("设置", "Settings"), systemImage: "gearshape") } }
                 }
+                #endif
         }
+        #if os(macOS)
         .preferredColorScheme(theme == 0 ? nil : theme == 1 ? .light : .dark)
+        #endif
         .onChange(of: query) { choose(nil) }
         .onChange(of: store.flights) {
             if let f = selected { selected = store.flights.first { $0.id == f.id } }
             if selected == nil { launch = nil }
         }
+        #if os(iOS)
+        .sheet(item: $editor) { flight in
+            FlightEditor(existing: store.flights.first { $0.id == flight.id })
+        }
+        .sheet(isPresented: $settings) { SettingsScreen() }
+        .sheet(item: $detail) { flight in
+            NavigationStack { DetailScreen(id: flight.id) }
+        }
+        .onChange(of: store.flights) {
+            if let detail, !store.flights.contains(where: { $0.id == detail.id }) { self.detail = nil }
+        }
+        .onChange(of: navigation.focus, initial: true) { _, focus in
+            guard let focus else { return }
+            detail = nil
+            stats = false
+            choose(focus.flight, all: focus.wholeRoute)
+        }
+        .onAppear {
+            navigation.tab = .map
+            navigation.sheet = nil
+        }
+        #else
         .onExitCommand { if stats { stats = false } else { choose(nil) } }
         .sheet(item: $editor) { Editor(draft: $0) }
         .focusedSceneValue(\.insights, $stats)
+        #endif
         .overlay(alignment: .top) {
             if let notice = store.notice {
                 HStack {
@@ -354,12 +420,16 @@ struct Pass: View {
         let color = Color(carrier: airline.color)
         VStack(spacing: 10) {
             HStack {
+                #if os(iOS)
+                CarrierMark(code: f.airline, carrier: airline, size: 22)
+                #else
                 if let url = Bundle.main.url(
                     forResource: f.airline, withExtension: "png", subdirectory: "airlines"),
                     let logo = NSImage(contentsOf: url)
                 {
                     Image(nsImage: logo).resizable().scaledToFit().frame(width: 20, height: 20)
                 }
+                #endif
                 Text(f.num).bold()
                 Text(airline.short).foregroundStyle(.secondary)
                 Spacer()

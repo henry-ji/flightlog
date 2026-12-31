@@ -215,7 +215,11 @@ struct Summary: View {
                             }
                         }
                     }
-                }.animation(reduced ? nil : .easeInOut(duration: 0.28), value: distance)
+                }
+                #if os(iOS)
+                .chartXSelection(value: $hovered)
+                #endif
+                .animation(reduced ? nil : .easeInOut(duration: 0.28), value: distance)
         }.padding(18).frame(maxWidth: .infinity).frame(height: 244).panel()
     }
 
@@ -276,6 +280,9 @@ struct Summary: View {
                     Text(String(format: "%02d", index + 1)).font(.caption.monospacedDigit()).foregroundStyle(
                         .secondary)
                     HStack(spacing: 6) {
+                        #if os(iOS)
+                        if category == 0 { CarrierMark(code: group.id, carrier: catalog.carrier(group.id), size: 18) }
+                        #else
                         if category == 0,
                             let url = Bundle.main.url(
                                 forResource: group.id, withExtension: "png", subdirectory: "airlines"),
@@ -283,6 +290,7 @@ struct Summary: View {
                         {
                             Image(nsImage: logo).resizable().scaledToFit().frame(width: 16, height: 16)
                         }
+                        #endif
                         Text(category == 0 ? catalog.carrier(group.id).short : group.id)
                     }.lineLimit(1).frame(width: 125, alignment: .leading)
                     GeometryReader { box in

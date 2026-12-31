@@ -6,37 +6,7 @@ struct LogScreen: View {
     @State private var query = FlightQuery()
     @Environment(\.accessibilityReduceMotion) private var reduced
 
-    @Environment(\.flightWorkspace) private var layout
-    @State private var selection: String?
-
     var body: some View {
-        if layout.wide {
-            let results = query.results(store.flights, in: store.catalog)
-            let current = results.first { $0.id == selection } ?? results.first
-            HStack(spacing: 0) {
-                FlightSidebar(query: $query, results: results, selected: current?.id) { flight in
-                    selection = flight.id
-                }
-                .frame(width: layout.sidebar).padding(12)
-                NavigationStack {
-                    Group {
-                        if let current {
-                            DetailScreen(id: current.id, root: false, preview: true).id(current.id)
-                        } else {
-                            SkyBackground().overlay {
-                                Image(systemName: "airplane").font(.system(size: 68))
-                                    .foregroundStyle(.secondary).accessibilityHidden(true)
-                            }.navigationTitle(L("飞行日志"))
-                        }
-                    }.toolbar { PageActions() }
-                }
-            }.background(SkyBackground())
-        } else {
-            compactLog
-        }
-    }
-
-    private var compactLog: some View {
         NavigationStack {
             let results = query.results(store.flights, in: store.catalog)
             ScrollView {
@@ -46,7 +16,7 @@ struct LogScreen: View {
                             navigation.sheet = .newFlight
                         }.frame(maxWidth: .infinity).padding(.top, 60)
                     } else {
-                        FlightFilters(query: $query)
+                        filters
                         if results.isEmpty {
                             EmptySky(title: L("没有匹配的航班"), subtitle: L("换个关键词，或清除筛选条件。"), actionTitle: L("清除筛选")) {
                                 query = FlightQuery()
@@ -82,13 +52,7 @@ struct LogScreen: View {
         }
     }
 
-}
-
-private struct FlightFilters: View {
-    @EnvironmentObject private var store: FlightStore
-    @Binding var query: FlightQuery
-
-    var body: some View {
+    private var filters: some View {
         ViewThatFits(in: .horizontal) {
             filterRow(compact: false).fixedSize(horizontal: true, vertical: false)
             filterRow(compact: true)
@@ -206,7 +170,6 @@ struct DetailScreen: View {
     var root = true
     var mapGlass = false
     var panelScrollEnabled = true
-    var preview = false
     @EnvironmentObject private var store: FlightStore
     @EnvironmentObject private var navigation: FlightNavigation
     @State private var editing = false
@@ -219,9 +182,6 @@ struct DetailScreen: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         boarding(f).liftIn()
-                        if preview, store.catalog.airports[f.dep] != nil, store.catalog.airports[f.arr] != nil {
-                            RoutePreview(flight: f).id(f.route)
-                        }
                         schedule(f).liftIn(1)
                         equipment(f).liftIn(2)
                         if !f.note.isEmpty {
@@ -365,7 +325,6 @@ private struct DrawerScrollTop: View, PreferenceKey {
 struct MapRouteDrawer: View {
     let item: FlightNavigation.Sheet
     let topBoundary: CGFloat
-    var sidebar = false
     let close: () -> Void
     @EnvironmentObject private var store: FlightStore
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
@@ -389,19 +348,6 @@ struct MapRouteDrawer: View {
     }
 
     var body: some View {
-        if sidebar {
-            VStack(spacing: 0) {
-                header
-                entry.frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .sheet(item: $editingFlight) { FlightEditor(existing: $0) }
-            .accessibilityAction(.escape, close)
-        } else {
-            drawer
-        }
-    }
-
-    private var drawer: some View {
         GeometryReader { geometry in
             let bottom = geometry.safeAreaInsets.bottom
             let metrics = MapRouteDrawerMetrics(
@@ -469,8 +415,6 @@ struct MapRouteDrawer: View {
             if let flightID, let flight = store.flights.first(where: { $0.id == flightID }) {
                 Button(L("编辑")) { editingFlight = flight }
                     .padding(.horizontal, 9).frame(minHeight: 44)
-            } else if sidebar {
-                Color.clear.frame(width: 44, height: 44)
             } else {
                 Button { settle(!expanded) } label: {
                     Image(systemName: expanded ? "chevron.down" : "chevron.up").frame(width: 44, height: 44)
@@ -484,7 +428,7 @@ struct MapRouteDrawer: View {
 
     @ViewBuilder private var entry: some View {
         if let flightID {
-            DetailScreen(id: flightID, root: false, mapGlass: true, panelScrollEnabled: sidebar || expanded)
+            DetailScreen(id: flightID, root: false, mapGlass: true, panelScrollEnabled: expanded)
                 .id(flightID)
         } else if case let .group(group) = item {
             ScrollView {
@@ -502,7 +446,7 @@ struct MapRouteDrawer: View {
                 }.page().padding(.vertical, 12)
                     .background { DrawerScrollTop() }
             }
-            .scrollDisabled(!sidebar && !expanded)
+            .scrollDisabled(!expanded)
         }
     }
 
@@ -587,127 +531,5 @@ private struct MapRouteDrawerMetrics {
         let rest = expanded ? availableHeight : collapsed
         height = min(availableHeight, max(collapsed - min(92, collapsed * 0.25), rest - dragY))
         progress = min(1, max(0, (height - collapsed) / travel))
-    }
-}
-
-struct FlightSidebar: View {
-    @EnvironmentObject private var store: FlightStore
-    @EnvironmentObject private var navigation: FlightNavigation
-    @Binding var query: FlightQuery
-    let results: [Flight]
-    let selected: String?
-    var onMap = false
-    let select: (Flight) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(L("飞行日志")).font(.title3.bold())
-                Spacer()
-                Text(L("{0} 段航程", "\(results.count)")).font(.caption).foregroundStyle(.secondary)
-            }.frame(minHeight: 44).padding(.leading, onMap ? 44 : 4)
-            HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField(L("航班、城市、机场、机型或机号"), text: $query.search)
-                    .font(.subheadline).autocorrectionDisabled()
-                if !query.search.isEmpty {
-                    Button { query.search = "" } label: {
-                        Image(systemName: "xmark.circle.fill").frame(width: 32, height: 44)
-                    }.accessibilityLabel(L("清除搜索"))
-                }
-            }.padding(.horizontal, 12).frame(height: 44).card(20)
-            FlightFilters(query: $query)
-            ScrollViewReader { reader in
-                ScrollView {
-                    LazyVStack(spacing: 8) {
-                        if results.isEmpty {
-                            Text(store.flights.isEmpty ? L("还没有飞行记录") : L("没有匹配的航班"))
-                                .foregroundStyle(.secondary).padding(.top, 24)
-                            if store.flights.isEmpty {
-                                Button(L("记录航班")) { navigation.sheet = .newFlight }
-                            } else {
-                                Button(L("清除筛选")) {
-                                    query = FlightQuery()
-                                    if onMap { navigation.hidden.removeAll() }
-                                }
-                            }
-                        }
-                        ForEach(results) { flight in
-                            row(flight).id(flight.id)
-                        }
-                    }.padding(2)
-                }
-                .scrollDismissesKeyboard(.interactively)
-                .onAppear { if let selected { reader.scrollTo(selected, anchor: .center) } }
-                .onChange(of: selected) { id in
-                    if onMap, let id { reader.scrollTo(id, anchor: .center) }
-                }
-                .onChange(of: query) { _ in
-                    if let first = results.first { reader.scrollTo(first.id, anchor: .top) }
-                }
-            }
-        }.padding(12).card(28)
-    }
-
-    private func row(_ flight: Flight) -> some View {
-        let active = selected == flight.id
-        return HStack(spacing: 0) {
-            Button { select(flight) } label: {
-                HStack(spacing: 9) {
-                    CarrierMark(code: flight.airline, carrier: store.catalog.carrier(flight))
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(flight.dep + " → " + flight.arr).font(.headline)
-                        Text(flight.num + " · " + flight.date).font(.caption).foregroundStyle(.secondary)
-                    }.lineLimit(1).minimumScaleFactor(0.72)
-                    Spacer(minLength: 0)
-                }.padding(.leading, 10).frame(minHeight: 66).contentShape(Rectangle())
-            }.accessibilityAddTraits(active ? .isSelected : [])
-            if onMap {
-                Button {
-                    select(flight)
-                    navigation.sheet = .detail(flight.id)
-                } label: {
-                    Image(systemName: "info.circle").frame(width: 44, height: 52)
-                }.accessibilityLabel(L("航班详情"))
-            }
-        }
-        .buttonStyle(.plain)
-        .background(Color.sky.opacity(active ? 0.18 : 0), in: RoundedRectangle(cornerRadius: 18))
-        .card(18)
-        .overlay { if active { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.sky, lineWidth: 2) } }
-        .contextMenu {
-            Button(L("在地图上查看")) { navigation.locate(flight) }
-                .disabled(store.catalog.airports[flight.dep] == nil || store.catalog.airports[flight.arr] == nil)
-        }
-    }
-}
-
-private struct RoutePreview: View {
-    @EnvironmentObject private var store: FlightStore
-    @EnvironmentObject private var navigation: FlightNavigation
-    let flight: Flight
-    @State private var viewport = MapViewport()
-    @State private var unavailable = false
-
-    private var book: FlightBook {
-        var result = FlightBook()
-        result.flights = [flight]
-        return result
-    }
-
-    var body: some View {
-        if !unavailable {
-            Button { navigation.locate(flight) } label: {
-                FlightGlobe(viewport: viewport, book: book, catalog: store.catalog, hidden: [],
-                            focus: nil, reduced: true, onSelect: { _, _ in },
-                            onFailure: { unavailable = true })
-                    .allowsHitTesting(false).frame(height: 230)
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            .frame(width: 40, height: 40).glass().padding(12)
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 24))
-            }.buttonStyle(.plain).accessibilityLabel(L("在地图上查看"))
-        }
     }
 }

@@ -36,6 +36,21 @@ import Foundation
         inbound.arr = "PEK"
         inbound.airline = "MU"
         inbound.date = "2025-03-02"
+        // The panel clips its own content, never the camera. Exercise portrait,
+        // landscape and split-window projection at the shared panel widths.
+        for size in [CGSize(width: 640, height: 720), CGSize(width: 768, height: 1024),
+                     CGSize(width: 1194, height: 834), CGSize(width: 1366, height: 1024)] {
+            let inset = FlightWorkspace(width: size.width, regular: true).sidebar + 16
+            let layout = MapFraming(size: size, sidebar: inset)
+            let sample = GlobeCamera(longitude: 121.5, latitude: 31.2, zoom: 2.5)
+            let rect = layout.rect(for: sample)
+            let anchor = (size.width + inset) / 2
+            let center = layout.globe(for: layout.zoomed(rect, by: 1.3))
+            precondition(abs(center.longitude - sample.longitude) < 1e-6)
+            precondition(abs(center.latitude - sample.latitude) < 1e-6)
+            precondition(abs(center.zoom - 3.25) < 1e-6)
+            precondition(anchor - layout.radius > inset && anchor + layout.radius < size.width)
+        }
         let routes = Track.make([inbound, outbound], catalog)
         precondition(routes.count == 1 && routes[0].colors.count == 2)
         precondition(routes[0].flight.id == inbound.id)

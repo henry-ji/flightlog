@@ -3,8 +3,16 @@ import MetalKit
 import SwiftUI
 import simd
 
+#if os(macOS)
+typealias AtlasSurface = NSView
+typealias AtlasInsets = NSEdgeInsets
+#else
+typealias AtlasSurface = UIView
+typealias AtlasInsets = UIEdgeInsets
+#endif
+
 @MainActor final class ButtonZoom: ObservableObject {
-    weak var surface: NSView? {
+    weak var surface: AtlasSurface? {
         didSet {
             guard surface !== oldValue else { return }
             link?.invalidate()
@@ -30,7 +38,11 @@ import simd
             return
         }
         guard link == nil else { return }
+        #if os(macOS)
         let display = surface.displayLink(target: self, selector: #selector(tick))
+        #else
+        let display = CADisplayLink(target: self, selector: #selector(tick))
+        #endif
         link = display
         display.add(to: .main, forMode: .common)
     }
@@ -39,7 +51,9 @@ import simd
         frame = nil
         updateLink()
         destination = nil
+        #if os(macOS)
         if let monitor { NSEvent.removeMonitor(monitor) }
+        #endif
         monitor = nil
     }
 
@@ -62,11 +76,13 @@ import simd
         self.duration = duration
         began = CACurrentMediaTime()
         updateLink()
+        #if os(macOS)
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .magnify, .leftMouseDragged]) {
             [weak self] event in
             if event.window === self?.surface?.window { self?.stop() }
             return event
         }
+        #endif
     }
 
     @objc private func tick(_ sender: CADisplayLink) {
@@ -91,6 +107,7 @@ private struct MacGlow: View {
     }
 }
 
+#if os(macOS)
 struct Planet: NSViewRepresentable {
     var zoom: ButtonZoom? = nil
     let camera: GlobeCamera
@@ -185,6 +202,8 @@ private struct GlobeInput: NSViewRepresentable {
     func updateNSView(_ view: Surface, context: Context) { view.input = self }
 }
 
+#endif
+
 struct Atlas: View {
     let tracks: [Track]
     let selected: Flight?
@@ -218,7 +237,7 @@ struct Atlas: View {
             zoom.run(from: start, factor: factor, limits: 0.01...1_048_576, reduced: reduced) { [weak map] scale in
                 guard let map else { return }
                 let next = framing.zoomed(rect, by: scale / start)
-                map.setVisibleMapRect(next, edgePadding: NSEdgeInsets(), animated: false)
+                map.setVisibleMapRect(next, edgePadding: AtlasInsets(), animated: false)
                 viewport = map.visibleMapRect
             }
         }
@@ -296,7 +315,11 @@ struct Atlas: View {
                 .overlay { artwork(model) }
                 .transaction { $0.animation = nil }
                 .overlay {
+                    #if os(iOS)
+                    GlobeInput(camera: self.$camera, moving: $moving, radius: r, zoom: zoom) { model.hit($0, select: select) }
+                    #else
                     GlobeInput(camera: self.$camera, moving: $moving, radius: r) { model.hit($0, select: select) }
+                    #endif
                 }
             } else {
                 let model = Projected(tracks, selected: selected, size: size, viewport: viewport)
@@ -316,8 +339,8 @@ struct Atlas: View {
                     }
                 }
                 .overlay(alignment: .bottomLeading) {
-                    Text(style == 2 ? "Esri · World Imagery" : "Esri · World Street Map")
-                        .font(.caption2).padding(6).panel(9).padding(.leading, sidebarWidth).padding(.bottom, 10)
+                    if style != 3 { Text(style == 2 ? "Esri · World Imagery" : "Esri · World Street Map")
+                        .font(.caption2).padding(6).panel(9).padding(.leading, sidebarWidth).padding(.bottom, 10) }
                 }
             }
         }
@@ -347,7 +370,11 @@ struct Atlas: View {
     private func mapButton(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
+                #if os(iOS)
+                .frame(width: 44, height: 44)
+                #else
                 .frame(width: 40, height: 36)
+                #endif
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(title)

@@ -21,6 +21,14 @@
 		B10000000000000000000013 /* Core/Sync.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* Core/Sync.swift */; };
 		B10000000000000000000015 /* Views/CatalogEditors.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* Views/CatalogEditors.swift */; };
 		B10000000000000000000017 /* Views/Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* Views/Design.swift */; };
+		D3000000000000000000000F /* Views/TabletInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3000000000000000000000E /* Views/TabletInput.swift */; };
+		D3000000000000000000000D /* ../../mac/Summary.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3000000000000000000000C /* ../../mac/Summary.swift */; };
+		D3000000000000000000000B /* ../../mac/Routes.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3000000000000000000000A /* ../../mac/Routes.swift */; };
+		D30000000000000000000009 /* ../../mac/OnlineMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30000000000000000000008 /* ../../mac/OnlineMap.swift */; };
+		D30000000000000000000007 /* ../../mac/MapFraming.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30000000000000000000006 /* ../../mac/MapFraming.swift */; };
+		D30000000000000000000005 /* ../../mac/FlightPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30000000000000000000004 /* ../../mac/FlightPanel.swift */; };
+		D30000000000000000000003 /* ../../mac/Atlas.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30000000000000000000002 /* ../../mac/Atlas.swift */; };
+		D30000000000000000000001 /* ../../mac/App.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30000000000000000000000 /* ../../mac/App.swift */; };
 		B10000000000000000000019 /* Views/FlightEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000018 /* Views/FlightEditor.swift */; };
 		B1000000000000000000001B /* Views/FlightMapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001A /* Views/FlightMapScreen.swift */; };
 		B1000000000000000000001D /* Views/InsightsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001C /* Views/InsightsScreen.swift */; };
@@ -51,6 +59,14 @@
 		B10000000000000000000012 /* Core/Sync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core/Sync.swift; sourceTree = "<group>"; };
 		B10000000000000000000014 /* Views/CatalogEditors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/CatalogEditors.swift; sourceTree = "<group>"; };
 		B10000000000000000000016 /* Views/Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Design.swift; sourceTree = "<group>"; };
+		D3000000000000000000000E /* Views/TabletInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/TabletInput.swift; sourceTree = "<group>"; };
+		D3000000000000000000000C /* ../../mac/Summary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../mac/Summary.swift; sourceTree = "<group>"; };
+		D3000000000000000000000A /* ../../mac/Routes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../mac/Routes.swift; sourceTree = "<group>"; };
+		D30000000000000000000008 /* ../../mac/OnlineMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../mac/OnlineMap.swift; sourceTree = "<group>"; };
+		D30000000000000000000006 /* ../../mac/MapFraming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../mac/MapFraming.swift; sourceTree = "<group>"; };
+		D30000000000000000000004 /* ../../mac/FlightPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../mac/FlightPanel.swift; sourceTree = "<group>"; };
+		D30000000000000000000002 /* ../../mac/Atlas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../mac/Atlas.swift; sourceTree = "<group>"; };
+		D30000000000000000000000 /* ../../mac/App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../mac/App.swift; sourceTree = "<group>"; };
 		B10000000000000000000018 /* Views/FlightEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/FlightEditor.swift; sourceTree = "<group>"; };
 		B1000000000000000000001A /* Views/FlightMapScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/FlightMapScreen.swift; sourceTree = "<group>"; };
 		B1000000000000000000001C /* Views/InsightsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/InsightsScreen.swift; sourceTree = "<group>"; };
@@ -112,6 +128,14 @@
 				B10000000000000000000012 /* Core/Sync.swift */,
 				B10000000000000000000014 /* Views/CatalogEditors.swift */,
 				B10000000000000000000016 /* Views/Design.swift */,
+				D3000000000000000000000E /* Views/TabletInput.swift */,
+				D3000000000000000000000C /* ../../mac/Summary.swift */,
+				D3000000000000000000000A /* ../../mac/Routes.swift */,
+				D30000000000000000000008 /* ../../mac/OnlineMap.swift */,
+				D30000000000000000000006 /* ../../mac/MapFraming.swift */,
+				D30000000000000000000004 /* ../../mac/FlightPanel.swift */,
+				D30000000000000000000002 /* ../../mac/Atlas.swift */,
+				D30000000000000000000000 /* ../../mac/App.swift */,
 				B10000000000000000000018 /* Views/FlightEditor.swift */,
 				B1000000000000000000001A /* Views/FlightMapScreen.swift */,
 				B1000000000000000000001C /* Views/InsightsScreen.swift */,
@@ -214,6 +238,14 @@
 				B10000000000000000000013 /* Core/Sync.swift in Sources */,
 				B10000000000000000000015 /* Views/CatalogEditors.swift in Sources */,
 				B10000000000000000000017 /* Views/Design.swift in Sources */,
+				D3000000000000000000000F /* Views/TabletInput.swift in Sources */,
+				D3000000000000000000000D /* ../../mac/Summary.swift in Sources */,
+				D3000000000000000000000B /* ../../mac/Routes.swift in Sources */,
+				D30000000000000000000009 /* ../../mac/OnlineMap.swift in Sources */,
+				D30000000000000000000007 /* ../../mac/MapFraming.swift in Sources */,
+				D30000000000000000000005 /* ../../mac/FlightPanel.swift in Sources */,
+				D30000000000000000000003 /* ../../mac/Atlas.swift in Sources */,
+				D30000000000000000000001 /* ../../mac/App.swift in Sources */,
 				B10000000000000000000019 /* Views/FlightEditor.swift in Sources */,
 				B1000000000000000000001B /* Views/FlightMapScreen.swift in Sources */,
 				B1000000000000000000001D /* Views/InsightsScreen.swift in Sources */,

@@ -13,30 +13,28 @@ struct FlightPanel<Header: View, Content: View>: View {
     private var spring: Animation? { reduced ? nil : .spring(response: 0.39, dampingFraction: 0.86) }
 
     var body: some View {
-        let compact: CGFloat = 68
-        let travel = max(1, height - compact)
-        let offset = (collapsed ? travel : 0) + translation
-        let distance = min(travel, max(0, offset))
+        #if os(iOS)
+        let gripHeight: CGFloat = 32
+        #else
+        let gripHeight: CGFloat = 16
+        #endif
+        let travel = FlightPanelTravel(height: height, compact: gripHeight + 52)
+        let distance = travel.distance(collapsed: collapsed, translation: translation)
         let visible = height - distance
-        let curve = 28 + 6 * distance / travel
+        let curve = 28 + 6 * distance / max(1, travel.range)
         let shape = RoundedRectangle(cornerRadius: curve, style: .continuous)
         VStack(spacing: 0) {
             Capsule().fill(.primary.opacity(hovering ? 0.65 : 0.5))
                 .frame(width: 28, height: 4)
-                .frame(maxWidth: .infinity).frame(height: 16)
+                .frame(maxWidth: .infinity).frame(height: gripHeight)
                 .contentShape(Rectangle())
                 .onHover { hovering = $0 }
                 .overlay {
                     PanelGrip(
                         change: { translation = $0 },
                         release: { delta, click in
-                            let threshold = min(120, travel * 0.25)
                             translation = 0
-                            if click {
-                                collapsed.toggle()
-                            } else if abs(delta) > threshold {
-                                collapsed = delta > 0
-                            }
+                            collapsed = travel.settled(collapsed: collapsed, translation: delta, tapped: click)
                         })
                 }
                 .accessibilityElement()
@@ -45,7 +43,7 @@ struct FlightPanel<Header: View, Content: View>: View {
                 .accessibilityAction { collapsed.toggle() }
             header().frame(height: 36).padding(.horizontal, 15)
             content()
-                .frame(height: max(0, height - 52), alignment: .top)
+                .frame(height: max(0, height - gripHeight - 36), alignment: .top)
                 .allowsHitTesting(!collapsed && translation == 0)
                 .accessibilityHidden(collapsed)
         }
@@ -59,6 +57,7 @@ struct FlightPanel<Header: View, Content: View>: View {
 }
 
 // Measure movement in window coordinates because the handle itself follows the pointer.
+#if os(macOS)
 private struct PanelGrip: NSViewRepresentable {
     let change: (CGFloat) -> Void
     let release: (CGFloat, Bool) -> Void
@@ -104,3 +103,25 @@ private struct PanelGrip: NSViewRepresentable {
     func makeNSView(context: Context) -> Handle { Handle() }
     func updateNSView(_ view: Handle, context: Context) { view.grip = self }
 }
+
+#else
+private struct PanelGrip: View {
+    let change: (CGFloat) -> Void
+    let release: (CGFloat, Bool) -> Void
+    @GestureState private var dragging = false
+
+    var body: some View {
+        Color.clear.contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 3, coordinateSpace: .global)
+                .updating($dragging) { _, state, _ in state = true }
+                .onChanged { change($0.translation.height) }
+                .onEnded { value in
+                    release(value.translation.height, false)
+                })
+            .onTapGesture { release(0, true) }
+            .onChange(of: dragging) { _, active in
+                if !active { change(0) }
+            }
+    }
+}
+#endif

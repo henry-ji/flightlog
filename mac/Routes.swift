@@ -144,11 +144,17 @@ struct Projected {
     }
 
     func hit(_ p: CGPoint, select: (Flight?, String?) -> Void) {
-        for (code, point, box) in labels where box.contains(p) || hypot(point.x - p.x, point.y - p.y) < 6 {
+        #if os(iOS)
+        let pinRadius: CGFloat = 14
+        var best: CGFloat = 14
+        #else
+        let pinRadius: CGFloat = 6
+        var best: CGFloat = 9
+        #endif
+        for (code, point, box) in labels where box.contains(p) || hypot(point.x - p.x, point.y - p.y) < pinRadius {
             select(nil, code)
             return
         }
-        var best: CGFloat = 9
         var chosen: Flight?
         for line in lines {
             for (_, a, b) in line.segments {

@@ -93,9 +93,29 @@ extension GeometryTests {
         XCTAssertFalse(FlightWorkspace(width: 1366, regular: true, accessibility: true).wide)
         for width in [640, 700, 768, 834, 1024, 1079, 1080, 1366] {
             let layout = FlightWorkspace(width: CGFloat(width), regular: true)
-            XCTAssertEqual(layout.columns, width < 1080 ? 2 : 3)
-            XCTAssertTrue((260...352).contains(layout.sidebar))
+            XCTAssertTrue(layout.wide)
+            XCTAssertTrue((260...336).contains(layout.sidebar))
             XCTAssertGreaterThanOrEqual(CGFloat(width) - layout.sidebar - 24, 356)
         }
+    }
+
+    func testPanelStopsAndSnap() {
+        for compact: CGFloat in [68, 84] {
+            let panel = FlightPanelTravel(height: 784, compact: compact)
+            XCTAssertEqual(panel.distance(collapsed: false, translation: -40), 0)
+            XCTAssertEqual(panel.distance(collapsed: false, translation: 170), 170)
+            XCTAssertEqual(panel.distance(collapsed: true, translation: 40), panel.range)
+            XCTAssertEqual(panel.distance(collapsed: true, translation: -54), panel.range - 54)
+            XCTAssertEqual(panel.distance(collapsed: true, translation: -900), 0)
+            for collapsed in [false, true] {
+                XCTAssertEqual(panel.settled(collapsed: collapsed, translation: 0, tapped: true), !collapsed)
+                XCTAssertEqual(panel.settled(collapsed: collapsed, translation: 70, tapped: false), collapsed)
+                XCTAssertTrue(panel.settled(collapsed: collapsed, translation: 125, tapped: false))
+                XCTAssertFalse(panel.settled(collapsed: collapsed, translation: -125, tapped: false))
+            }
+        }
+        let short = FlightPanelTravel(height: 384, compact: 84)
+        XCTAssertTrue(short.settled(collapsed: false, translation: 76, tapped: false))
+        XCTAssertFalse(short.settled(collapsed: false, translation: 74, tapped: false))
     }
 }

@@ -95,71 +95,22 @@ struct FlightMapScreen: View {
     @State private var topBarBottom: CGFloat = 0
     private static let layoutSpace = "flightlog-map-layout"
 
-    @Environment(\.flightWorkspace) private var layout
-    @State private var collapsed = false
-    @State private var query = FlightQuery()
-
-    private var showsSidebar: Bool { layout.wide && !collapsed }
-
-    @ViewBuilder private var atlas: some View {
-        if theme == .globe {
-            FlightGlobe(viewport: viewport, book: store.book, catalog: store.catalog, hidden: navigation.hidden, focus: navigation.focus,
-                        reduced: reduced, onSelect: { navigation.selectMapItem($0, title: $1) },
-                        onFailure: { theme = .dark })
-        } else {
-            RouteMap(viewport: viewport, book: store.book, catalog: store.catalog, theme: theme,
-                     hidden: navigation.hidden, focus: navigation.focus,
-                     reduced: reduced, onSelect: { navigation.selectMapItem($0, title: $1) })
-        }
-    }
-
-    @ViewBuilder private var mapCanvas: some View {
-        if #available(iOS 26.0, *), layout.wide {
-            atlas.backgroundExtensionEffect()
-                .safeAreaInset(edge: .leading, spacing: 0) {
-                    Color.clear.frame(width: showsSidebar ? layout.sidebar + 24 : 0)
-                        .allowsHitTesting(false)
-                }
-                .ignoresSafeArea()
-        } else {
-            atlas.ignoresSafeArea().padding(.leading, showsSidebar ? layout.sidebar + 24 : 0)
-        }
-    }
-
-    private var sidebar: some View {
-        VStack(spacing: 0) {
-            if let item = navigation.mapRoute {
-                MapRouteDrawer(item: item, topBoundary: 0, sidebar: true) { navigation.sheet = nil }
-                    .id(item.id).padding(.vertical, 6).card(28)
-            } else {
-                let visible = store.flights.filter { !navigation.hidden.contains($0.airline) }
-                FlightSidebar(query: $query, results: query.results(visible, in: store.catalog),
-                              selected: navigation.focus?.flight.id, onMap: true) { flight in
-                    navigation.locate(flight)
-                }
-            }
-        }
-        .frame(width: layout.sidebar)
-        .padding(12)
-    }
-
-    private var sidebarButton: some View {
-        Button {
-            withAnimation(reduced ? nil : .easeInOut(duration: 0.24)) { collapsed.toggle() }
-        } label: {
-            Image(systemName: "sidebar.left").font(.headline).frame(width: 44, height: 44).glass()
-        }
-        .accessibilityLabel(collapsed ? L("显示侧栏") : L("隐藏侧栏"))
-    }
-
     var body: some View {
-        let routeVisible = navigation.mapRoute != nil && !layout.wide
+        let routeVisible = navigation.mapRoute != nil
         ZStack {
-            if layout.wide { SkyBackground() }
-            mapCanvas
+            if theme == .globe {
+                FlightGlobe(viewport: viewport, book: store.book, catalog: store.catalog, hidden: navigation.hidden, focus: navigation.focus,
+                            reduced: reduced, onSelect: { navigation.selectMapItem($0, title: $1) },
+                            onFailure: { theme = .dark })
+                    .ignoresSafeArea()
+            } else {
+                RouteMap(viewport: viewport, book: store.book, catalog: store.catalog, theme: theme,
+                         hidden: navigation.hidden, focus: navigation.focus,
+                         reduced: reduced, onSelect: { navigation.selectMapItem($0, title: $1) })
+                    .ignoresSafeArea()
+            }
             VStack(spacing: 10) {
                 topBar
-                    .padding(.leading, layout.wide && collapsed ? 52 : 0)
                     .background {
                         GeometryReader { geometry in
                             Color.clear.preference(key: MapTopBarBottom.self,
@@ -187,21 +138,9 @@ struct FlightMapScreen: View {
             .padding(.horizontal, 14).padding(.top, 6)
             .padding(.bottom, height == .compact ? 27 : 38)
             .frame(maxWidth: 780)
-            .padding(.leading, showsSidebar ? layout.sidebar + 24 : 0)
-        }
-        .overlay(alignment: .leading) {
-            if showsSidebar { sidebar }
-        }
-        .overlay(alignment: .topLeading) {
-            if layout.wide && (collapsed || navigation.mapRoute == nil) {
-                sidebarButton.padding(collapsed ? 10 : 24)
-            }
-        }
-        .onChange(of: navigation.mapRoute?.id) { id in
-            if layout.wide && id != nil { collapsed = false }
         }
         .overlay {
-            if !layout.wide, let item = navigation.mapRoute {
+            if let item = navigation.mapRoute {
                 MapRouteDrawer(item: item, topBoundary: (topBarBottom > 0 ? topBarBottom : 62) + 8) {
                     navigation.sheet = nil
                 }

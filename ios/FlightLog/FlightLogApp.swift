@@ -97,7 +97,7 @@ struct FlightHome: View {
 
     @Environment(\.verticalSizeClass) private var height
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var windowWidth: CGFloat = 0
+
 
     private var nativeSheet: Binding<FlightNavigation.Sheet?> {
         Binding(
@@ -109,6 +109,20 @@ struct FlightHome: View {
     }
 
     var body: some View {
+        Group {
+            if width == .regular && height != .compact && !typeSize.isAccessibilitySize {
+                GeometryReader { proxy in
+                    let layout = FlightWorkspace(width: proxy.size.width, regular: true)
+                    if layout.wide {
+                        Workspace(panelWidth: layout.sidebar)
+                            .environmentObject(navigation)
+                    } else { phone }
+                }
+            } else { phone }
+        }
+    }
+
+    private var phone: some View {
         TabView(selection: $navigation.tab) {
             FlightMapScreen()
                 .environment(\.horizontalSizeClass, width)
@@ -119,16 +133,6 @@ struct FlightHome: View {
             InsightsScreen()
                 .environment(\.horizontalSizeClass, width)
                 .tabItem { Label(L("总结"), systemImage: "chart.bar.fill") }.tag(FlightNavigation.Tab.insights)
-        }
-        .environment(\.flightWorkspace, FlightWorkspace(width: windowWidth,
-            regular: width == .regular && height != .compact, accessibility: typeSize.isAccessibilitySize))
-        .background {
-            if width == .regular {
-                GeometryReader { proxy in
-                    Color.clear.onAppear { windowWidth = proxy.size.width }
-                        .onChange(of: proxy.size.width) { windowWidth = $0 }
-                }
-            }
         }
         // Keep tabs on the bottom on iPad, without changing the page's own size class.
         .environment(\.horizontalSizeClass, .compact)
