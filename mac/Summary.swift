@@ -24,7 +24,7 @@ private struct JourneyGlobe: View {
                 Circle().fill(.blue.gradient).frame(width: 2 * radius, height: 2 * radius).position(
                     x: size.width / 2, y: size.height / 2)
             } else {
-                Planet(camera: camera, radius: radius, moving: false, light: false) { unavailable = true }
+                Planet(camera: camera, radius: radius, light: false) { unavailable = true }
             }
             Canvas { ctx, _ in
                 var routes = Path()

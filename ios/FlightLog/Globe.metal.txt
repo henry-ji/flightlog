@@ -6,7 +6,7 @@ struct Camera {
     float4 right;
     float4 up;
     float4 front;
-    float4 quality; // x = full terrain detail, y = light appearance
+    float4 appearance; // x = light appearance
 };
 
 vertex float4 vertexGlobe(uint id [[vertex_id]]) {
@@ -39,7 +39,7 @@ fragment float4 nightSky(float4 position [[position]], constant Camera& cam [[bu
                       (1.0 - smoothstep(0., .058, length(fract(cell) - origin)));
         float altitude = radius - 1.;
         float glow = exp(-altitude * 7.) * 0.2 + exp(-altitude * 53.) * 0.48;
-        if (cam.quality.y > 0.5) {
+        if (cam.appearance.x > 0.5) {
             return float4(float3(.92,.96,1.) - float3(.32,.16,.04) * glow, 1);
         }
         float3 space = mix(float3(0.015,0.033,0.076), float3(0.027,0.089,0.165),
@@ -51,16 +51,20 @@ fragment float4 nightSky(float4 position [[position]], constant Camera& cam [[bu
     float3 world = n.x * cam.right.xyz + n.y * cam.up.xyz + n.z * cam.front.xyz;
     float2 uv = float2(0.5 + atan2(world.y,world.x) / (2.*M_PI_F),
                        0.5 - asin(clamp(world.z,-1.,1.)) / M_PI_F);
-    float2 steps = max(fwidth(uv), float2(0.00012,0.00024));
-    steps.x = min(steps.x, 0.01);
-    float lod = max(0., log2(steps.y * float(land.get_height())) - 0.25);
+    // Project the local east/north tangents to measure one pixel in UV.
+    // This stays continuous across the date line and accounts for foreshortening.
+    float cosLat = max(length(world.xy), 0.0001);
+    float3 east = float3(-world.y, world.x, 0.) / cosLat;
+    float3 north = cross(world, east);
+    float2 slope = float2(dot(east, cam.front.xyz), dot(north, cam.front.xyz)) / max(n.z, rsqrt(cam.viewport.z));
+    float2 footprint = sqrt(1. + slope * slope) / (M_PI_F * cam.viewport.z * float2(2. * cosLat, 1.));
+    float2 texels = footprint * float2(land.get_width(), land.get_height());
+    float lod = max(0., log2(max(texels.x, texels.y)));
+    float2 steps = clamp(footprint, float2(0.00012, 0.00024), float2(0.01, 0.02));
     float terrain = land.sample(mask, uv, level(lod)).r;
-    float coast = 0.;
-    if (cam.quality.x > 0.5) {
-        float2 x = float2(steps.x,0), y = float2(0,steps.y);
-        coast = abs(land.sample(mask, uv+x, level(lod)).r - land.sample(mask, uv-x, level(lod)).r)
-              + abs(land.sample(mask, uv+y, level(lod)).r - land.sample(mask, uv-y, level(lod)).r);
-    }
+    float2 x = float2(steps.x, 0.), y = float2(0., steps.y);
+    float coast = abs(land.sample(mask, uv+x, level(lod)).r - land.sample(mask, uv-x, level(lod)).r)
+                + abs(land.sample(mask, uv+y, level(lod)).r - land.sample(mask, uv-y, level(lod)).r);
     float lighting = saturate(dot(sun,n)*0.65 + 0.45);
     float3 sea = mix(float3(.018,.048,.116), float3(.048,.185,.288), lighting);
     float3 earth = mix(float3(.05,.16,.23), float3(.10,.37,.47), lighting);
@@ -68,7 +72,7 @@ fragment float4 nightSky(float4 position [[position]], constant Camera& cam [[bu
     float2 gridScale = float2(24,12);
     float2 grid = abs(fract(uv * gridScale + 0.5) - 0.5) / (gridScale * steps);
     float trace = 1.0 - smoothstep(0., 0.95, min(grid.x, grid.y));
-    if (cam.quality.y > 0.5) {
+    if (cam.appearance.x > 0.5) {
         sea = mix(float3(.46,.70,.84), float3(.76,.90,.98), lighting);
         earth = mix(float3(.32,.59,.57), float3(.66,.82,.72), lighting);
         color = mix(sea,earth,terrain) - float3(.08,.12,.12) *

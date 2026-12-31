@@ -74,7 +74,6 @@ struct Planet: UIViewRepresentable {
     var zoom: ButtonZoom?
     let camera: GlobeCamera
     let radius: CGFloat
-    let moving: Bool
     let light: Bool
     let failed: () -> Void
 
@@ -94,7 +93,7 @@ struct Planet: UIViewRepresentable {
         func render() {
             guard let model, ready, window != nil, !earth.bounds.isEmpty else { return }
             earth.daylight = model.light
-            earth.update(camera: model.camera, radius: model.radius, interactive: model.moving)
+            earth.update(camera: model.camera, radius: model.radius)
             earth.draw()
         }
     }

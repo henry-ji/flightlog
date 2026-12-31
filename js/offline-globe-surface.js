@@ -29,8 +29,8 @@
     "precision highp float;",
     "uniform vec4 viewport;",
     "uniform vec3 right, up, front;",
-    "uniform bool fullDetail, daylight;",
-    "uniform sampler2D land;",
+    "uniform bool daylight;",
+    "uniform highp sampler2D land;",
     "out vec4 result;",
     "const float PI = 3.141592653589793;",
     "float hashStar(vec2 p) {",
@@ -46,13 +46,6 @@
     "  vec3 atmosphere = vec3(.14,.68,.98);",
     "  vec3 sun = normalize(vec3(-.55,.72,.33));",
     "  float light = clamp(dot(vec3(p,0.), sun), 0., 1.);",
-    "  // Evaluate derivatives for every lane before the horizon branches.",
-    "  vec3 n = vec3(p, sqrt(max(0., 1. - dot(p,p))));",
-    "  vec3 world = n.x * right + n.y * up + n.z * front;",
-    "  vec2 uv = vec2(.5 + atan(world.y,world.x) / (2.*PI),",
-    "                 .5 - asin(clamp(world.z,-1.,1.)) / PI);",
-    "  vec2 steps = max(fwidth(uv), vec2(.00012,.00024));",
-    "  steps.x = min(steps.x, .01);",
     "  if (radius > 1.) {",
     "    vec2 cell = px / (viewport.w * 14.);",
     "    vec2 id = floor(cell);",
@@ -70,14 +63,24 @@
     "    result = vec4(space + atmosphere*(.42+light*.85)*glow + stars*.6,1.);",
     "    return;",
     "  }",
-    "  float lod = max(0., log2(steps.y * float(textureSize(land,0).y)) - .25);",
-    "  float terrain = textureLod(land,uv,lod).r;",
-    "  float coast = 0.;",
-    "  if (fullDetail) {",
-    "    vec2 x = vec2(steps.x,0.), y = vec2(0.,steps.y);",
-    "    coast = abs(textureLod(land,uv+x,lod).r - textureLod(land,uv-x,lod).r)",
-    "          + abs(textureLod(land,uv+y,lod).r - textureLod(land,uv-y,lod).r);",
-    "  }",
+    "  vec3 n = vec3(p, sqrt(max(0., 1. - dot(p,p))));",
+    "  vec3 world = n.x * right + n.y * up + n.z * front;",
+    "  vec2 uv = vec2(.5 + atan(world.y,world.x) / (2.*PI),",
+    "                 .5 - asin(clamp(world.z,-1.,1.)) / PI);",
+    "  // Project the local east/north tangents to measure one pixel in UV.",
+    "  // This stays continuous across the date line and accounts for foreshortening.",
+    "  float cosLat = max(length(world.xy), 0.0001);",
+    "  vec3 east = vec3(-world.y, world.x, 0.) / cosLat;",
+    "  vec3 north = cross(world, east);",
+    "  vec2 slope = vec2(dot(east, front), dot(north, front)) / max(n.z, inversesqrt(viewport.z));",
+    "  vec2 footprint = sqrt(1. + slope * slope) / (PI * viewport.z * vec2(2. * cosLat, 1.));",
+    "  vec2 texels = footprint * vec2(textureSize(land, 0));",
+    "  float lod = max(0., log2(max(texels.x, texels.y)));",
+    "  vec2 steps = clamp(footprint, vec2(0.00012, 0.00024), vec2(0.01, 0.02));",
+    "  float terrain = textureLod(land, uv, lod).r;",
+    "  vec2 x = vec2(steps.x, 0.), y = vec2(0., steps.y);",
+    "  float coast = abs(textureLod(land, uv+x, lod).r - textureLod(land, uv-x, lod).r)",
+    "              + abs(textureLod(land, uv+y, lod).r - textureLod(land, uv-y, lod).r);",
     "  float lighting = clamp(dot(sun,n)*.65+.45,0.,1.);",
     "  vec3 sea = mix(vec3(.018,.048,.116),vec3(.048,.185,.288),lighting);",
     "  vec3 earth = mix(vec3(.05,.16,.23),vec3(.10,.37,.47),lighting);",
@@ -201,7 +204,7 @@
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([0]));
-    const uniforms = Object.fromEntries(["viewport", "right", "up", "front", "fullDetail", "daylight", "land"]
+    const uniforms = Object.fromEntries(["viewport", "right", "up", "front", "daylight", "land"]
       .map(name => [name, gl.getUniformLocation(program, name)]));
     return { gl, program, texture, uniforms, viewportLimit: gl.getParameter(gl.MAX_VIEWPORT_DIMS) };
   }
@@ -261,7 +264,7 @@
     if (canvas.height !== height) canvas.height = height;
   }
 
-  function softwarePixel(ctx, raster, w, h, c, orientation, full, previous, daylight) {
+  function softwarePixel(ctx, raster, w, h, c, orientation, previous, daylight) {
     const { right, up, front } = orientation;
     const frame = previous && previous.width === w && previous.height === h ? previous : ctx.createImageData(w, h);
     const data = frame.data, R = Math.min(w,h) * 0.445 * c.zoom;
@@ -313,7 +316,8 @@
             const color = raster.data;
             const a = color[row + lx], b = color[row + nx], c = color[next + lx], d = color[next + nx];
             terrain = mix(mix(a,b,tx-lx),mix(c,d,tx-lx),ty-ly) / 255;
-            if (full) coast = Math.min(1, (Math.abs(a-b) + Math.abs(a-c)) / 255);
+            // A continuous edge response avoids snapping to the nearest mask cell.
+            coast = 4 * terrain * (1 - terrain);
           }
           const grid = 1 - smooth(0,.004,Math.min(Math.abs(fract(u*24+.5)-.5),Math.abs(fract(v*12+.5)-.5)));
           const lines = grid * smooth(.05,.40,z);
@@ -491,8 +495,8 @@
       const orientation = basis(c);
       if (this._gpu) {
         const { gl, program, texture, uniforms, viewportLimit: cap } = this._gpu;
-        const scale = this.interactive ? Math.min(this.dpr, c.zoom >= 4 ? 1 : 1.5) : this.dpr;
-        const fit = Math.min(scale, cap[0] / this.width, cap[1] / this.height);
+        // Keep the same pixel grid across gesture boundaries.
+        const fit = Math.min(this.dpr, cap[0] / this.width, cap[1] / this.height);
         const w = Math.max(1, Math.floor(this.width * fit)), h = Math.max(1, Math.floor(this.height * fit));
         resizeBacking(this.canvas, w, h);
         gl.viewport(0,0,w,h);
@@ -501,18 +505,17 @@
         gl.uniform3fv(uniforms.right, orientation.right);
         gl.uniform3fv(uniforms.up, orientation.up);
         gl.uniform3fv(uniforms.front, orientation.front);
-        gl.uniform1i(uniforms.fullDetail, this.interactive ? 0 : 1);
         gl.uniform1i(uniforms.daylight, this.daylight ? 1 : 0);
         gl.uniform1i(uniforms.land, 0);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.drawArrays(gl.TRIANGLES,0,3);
       } else if (this._software) {
-        const limit = this.interactive ? 320 : 680;
+        const limit = 680;
         const fit = Math.min(1, limit / Math.max(this.width,this.height));
         const w = Math.max(1, Math.round(this.width * fit)), h = Math.max(1, Math.round(this.height * fit));
         resizeBacking(this.softwareCanvas, w, h);
-        this.lastFrame = softwarePixel(this._software, this.raster, w, h, c, orientation, !this.interactive, this.lastFrame, this.daylight);
+        this.lastFrame = softwarePixel(this._software, this.raster, w, h, c, orientation, this.lastFrame, this.daylight);
       }
       const rendered = this._gpu ? this.canvas : this._software && this.softwareCanvas;
       if (rendered) this.onFrame?.(rendered, this.interactive);

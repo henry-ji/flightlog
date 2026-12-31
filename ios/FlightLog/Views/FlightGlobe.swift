@@ -29,14 +29,13 @@ struct EarthResources {
 /// A static Metal background between gestures. Flight artwork and touch targets stay native UIKit.
 final class EarthSurface: MTKView {
     private struct Uniforms {
-        let viewport, right, up, front, quality: SIMD4<Float>
+        let viewport, right, up, front, appearance: SIMD4<Float>
     }
     private var resources: EarthResources?
     private var queue: MTLCommandQueue?
     private var camera = GlobeCamera()
     private var radius: CGFloat = 0
     var daylight = false
-    private var interactive = false
 
     #if os(macOS)
     private var renderedBounds = CGSize.zero
@@ -54,25 +53,22 @@ final class EarthSurface: MTKView {
     // SwiftUI may supply the camera before AppKit attaches or sizes the view.
     func refreshSurface() {
         guard window != nil, resources != nil, !bounds.isEmpty, radius > 0 else { return }
-        update(camera: camera, radius: radius, interactive: interactive)
+        update(camera: camera, radius: radius)
         draw()
     }
     #endif
 
-    func update(camera: GlobeCamera, radius: CGFloat, interactive: Bool) {
+    func update(camera: GlobeCamera, radius: CGFloat) {
         self.camera = camera
         self.radius = radius
-        self.interactive = interactive
-        // Zoomed in, the costly terrain shader fills the viewport. Render only its
-        // background at a lower scale in motion; UIKit routes and labels stay sharp.
+        // Keep the terrain pixel grid stable throughout a gesture.
         #if os(macOS)
         guard !bounds.isEmpty else { return }
         let native = window?.backingScaleFactor ?? 2
         #else
         let native = max(1, traitCollection.displayScale)
         #endif
-        let scale = interactive ? min(native, camera.zoom >= 4 ? 1 : 1.5) : native
-        let size = CGSize(width: ceil(bounds.width * scale), height: ceil(bounds.height * scale))
+        let size = CGSize(width: ceil(bounds.width * native), height: ceil(bounds.height * native))
         if drawableSize != size { drawableSize = size }
         #if os(macOS)
         needsDisplay = true
@@ -105,7 +101,7 @@ final class EarthSurface: MTKView {
         var params = Uniforms(viewport: SIMD4(Float(drawableSize.width), Float(drawableSize.height),
                                               Float(radius * scale), Float(scale)),
                               right: packed(camera.right), up: packed(camera.up), front: packed(camera.front),
-                              quality: SIMD4(interactive ? 0 : 1, daylight ? 1 : 0, 0, 0))
+                              appearance: SIMD4(daylight ? 1 : 0, 0, 0, 0))
         encoder.setRenderPipelineState(resources.pipeline)
         encoder.setFragmentBytes(&params, length: MemoryLayout<Uniforms>.stride, index: 0)
         encoder.setFragmentTexture(resources.texture, index: 0)
@@ -536,7 +532,7 @@ final class GlobeView: UIView, UIGestureRecognizerDelegate {
     private func paint(interactive: Bool) {
         guard ready, window != nil, radius > 0 else { return }
         lastPaintWasInteractive = interactive
-        earth.update(camera: camera, radius: radius, interactive: interactive)
+        earth.update(camera: camera, radius: radius)
         let x = camera.right, y = camera.up, z = camera.front
         let r = radius
         func project(_ v: SIMD3<Double>) -> CGPoint {

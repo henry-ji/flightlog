@@ -2,9 +2,13 @@
 
 [English](README.md) · 简体中文
 
-在离线地球上回看飞过的航线，用登机牌记录每一段旅程，按年查看飞行里程、时长和准点率。航班保存在本机，也可以通过自己的 GitHub 私有仓库在电脑和 iPhone 之间同步。
+在离线地球上回看飞过的航线，用登机牌记录每一段旅程，按年查看飞行里程、时长和准点率。航班保存在本机，也可以通过自己的 GitHub 私有仓库在电脑、手机和平板之间同步。
 
-[官方网站](https://flightlog.henry.cn.eu.org/) · [下载 v3.0.0](https://github.com/henry-ji/flightlog/releases/tag/v3.0.0) · [安装说明](#下载与安装) · [PC 版](#pc-版) · [iOS 版](#ios-版) · [Android](android/README.md)
+[官方网站](https://flightlog.henry.cn.eu.org/) · [下载 v3.0.1](https://github.com/henry-ji/flightlog/releases/tag/v3.0.1) · [安装说明](#下载与安装) · [PC 版](#pc-版) · [iOS 版](#ios-版) · [Android](android/README.md)
+
+## 3.0.1 更新
+
+修复了拖动离线地球时海岸线忽明忽暗的问题。按下和松手时，海岸线保持可见。各端也改进了纹理采样，减少球体边缘和国际日期变更线附近的闪烁。
 
 ## PC 版
 
@@ -22,14 +26,21 @@
 | :---: | :---: | :---: | :---: |
 | ![iPhone 浅色离线地球](docs/screenshot-ios-map.png) | ![iPhone 深色地图上的京沪往返航班](docs/screenshot-ios-drawer.png) | ![iPhone 登机牌式飞行日志](docs/screenshot-ios-log.png) | ![iPhone 飞行里程、航线数量与年度趋势](docs/screenshot-ios-stats.png) |
 
+iPad 和展开的 iPhone Duo 在宽窗口下与 Mac 共用地图和飞行统计。拖动侧栏把手可展开或收起列表，轻点登机牌可聚焦航班并重播航迹。窗口变窄时自动切换到单栏布局。
+
 轻点航线打开半屏卡片，上滑展开。列表或详情滚到顶部后继续下拉，松手即可回到半屏。
 
 > 中文截图来自 FlightLog v2.1.0。两端使用同一组虚构的 34 段航班，点击图片可查看大图。
+
+## Android 版
+
+支持 Android 10 及以上版本。轻点机场或航线查看相关航班，上滑面板展开详情。也可以切换到日志或按年查看飞行总结。备份和同步设置见 [Android 使用说明](android/README.md)。
 
 ## 界面语言
 
 支持简体中文和英文，默认跟随系统，未匹配到支持的语言时使用英文。
 
+- **Android** 在航迹设置中选择语言。
 - **Windows、PC 浏览器和 macOS** 在「设置与数据 → 语言」选择跟随系统、简体中文或 English。选择保存在当前浏览器或应用中。
 - **iPhone 和 iPad** 在航迹设置中轻点「语言」前往系统设置，选择应用语言。iOS 会记住选择。
 
@@ -60,11 +71,11 @@
 
 | 平台 | 附件 | 说明 |
 | --- | --- | --- |
-| macOS 14+ Apple Silicon | [FlightLog-3.0.0-mac-arm64.dmg](https://github.com/henry-ji/flightlog/releases/download/v3.0.0/FlightLog-3.0.0-mac-arm64.dmg) / [FlightLog-3.0.0-mac-arm64.zip](https://github.com/henry-ji/flightlog/releases/download/v3.0.0/FlightLog-3.0.0-mac-arm64.zip) | 打开 DMG 或解压 ZIP，拖入 Applications |
-| Windows 10/11 x64 | [FlightLog-3.0.0-windows-x64-setup.exe](https://github.com/henry-ji/flightlog/releases/download/v3.0.0/FlightLog-3.0.0-windows-x64-setup.exe) | Tauri NSIS 安装程序，未签名，需要 Microsoft Edge WebView2 |
-| Android 10+ | [FlightLog-3.0.0-android.apk](https://github.com/henry-ji/flightlog/releases/download/v3.0.0/FlightLog-3.0.0-android.apk) | 下载已签名的 APK 安装。调试版用户请先导出 JSON 备份，再卸载调试版。 |
-| iOS 17+ | [FlightLog-3.0.0-ios.ipa](https://github.com/henry-ji/flightlog/releases/download/v3.0.0/FlightLog-3.0.0-ios.ipa) | **未签名**，需自签后安装（见下） |
-| PC 浏览器 | [FlightLog-3.0.0-pc-browser.zip](https://github.com/henry-ji/flightlog/releases/download/v3.0.0/FlightLog-3.0.0-pc-browser.zip) | 解压后用 Python 3 运行 `serve.py`，详见包内说明 |
+| macOS 14+ Apple Silicon | [FlightLog-3.0.1-mac-arm64.dmg](https://github.com/henry-ji/flightlog/releases/download/v3.0.1/FlightLog-3.0.1-mac-arm64.dmg) / [FlightLog-3.0.1-mac-arm64.zip](https://github.com/henry-ji/flightlog/releases/download/v3.0.1/FlightLog-3.0.1-mac-arm64.zip) | 打开 DMG 或解压 ZIP，拖入 Applications |
+| Windows 10/11 x64 | [FlightLog-3.0.1-windows-x64-setup.exe](https://github.com/henry-ji/flightlog/releases/download/v3.0.1/FlightLog-3.0.1-windows-x64-setup.exe) | Tauri NSIS 安装程序，未签名，需要 Microsoft Edge WebView2 |
+| Android 10+ | [FlightLog-3.0.1-android.apk](https://github.com/henry-ji/flightlog/releases/download/v3.0.1/FlightLog-3.0.1-android.apk) | 下载已签名的 APK 安装。调试版用户请先导出 JSON 备份，再卸载调试版。 |
+| iOS 17+ | [FlightLog-3.0.1-ios.ipa](https://github.com/henry-ji/flightlog/releases/download/v3.0.1/FlightLog-3.0.1-ios.ipa) | **未签名**，需自签后安装（见下） |
+| PC 浏览器 | [FlightLog-3.0.1-pc-browser.zip](https://github.com/henry-ji/flightlog/releases/download/v3.0.1/FlightLog-3.0.1-pc-browser.zip) | 解压后用 Python 3 运行 `serve.py`，详见包内说明 |
 
 Windows 客户端使用 Tauri 2、Rust 和 WebView2。运行 `npm.cmd run dist:windows` 生成 NSIS 安装包，详见 [Windows 构建与测试](windows/README.md)。旧版 v1.0.0 的 exe 为历史版本。
 

@@ -1,6 +1,6 @@
 #version 300 es
 precision highp float;
-uniform sampler2D land;
+uniform highp sampler2D land;
 uniform vec4 viewport;
 uniform vec4 lenses[12];
 uniform int lensCount;
@@ -41,16 +41,20 @@ vec4 globe(vec2 px) {
     vec3 world = n.x * rightAxis + n.y * upAxis + n.z * frontAxis;
     vec2 uv = vec2(0.5 + atan(world.y,world.x) / (2.*3.14159265),
                        0.5 - asin(clamp(world.z,-1.,1.)) / 3.14159265);
-    vec2 steps = max(fwidth(uv), vec2(0.00012,0.00024));
-    steps.x = min(steps.x, 0.01);
-    float lod = max(0., log2(steps.y * float(textureSize(land,0).y)) - 0.25);
+    // Project the local east/north tangents to measure one pixel in UV.
+    // This stays continuous across the date line and accounts for foreshortening.
+    float cosLat = max(length(world.xy), 0.0001);
+    vec3 east = vec3(-world.y, world.x, 0.) / cosLat;
+    vec3 north = cross(world, east);
+    vec2 slope = vec2(dot(east, frontAxis), dot(north, frontAxis)) / max(n.z, inversesqrt(viewport.z));
+    vec2 footprint = sqrt(1. + slope * slope) / (3.14159265 * viewport.z * vec2(2. * cosLat, 1.));
+    vec2 texels = footprint * vec2(textureSize(land, 0));
+    float lod = max(0., log2(max(texels.x, texels.y)));
+    vec2 steps = clamp(footprint, vec2(0.00012, 0.00024), vec2(0.01, 0.02));
     float terrain = textureLod(land, uv, lod).r;
-    float coast = 0.;
-    {
-        vec2 x = vec2(steps.x,0), y = vec2(0,steps.y);
-        coast = abs(textureLod(land, uv+x, lod).r - textureLod(land, uv-x, lod).r)
-              + abs(textureLod(land, uv+y, lod).r - textureLod(land, uv-y, lod).r);
-    }
+    vec2 x = vec2(steps.x, 0.), y = vec2(0., steps.y);
+    float coast = abs(textureLod(land, uv+x, lod).r - textureLod(land, uv-x, lod).r)
+                + abs(textureLod(land, uv+y, lod).r - textureLod(land, uv-y, lod).r);
     float lighting = saturate(dot(sun,n)*0.65 + 0.45);
     vec3 sea = mix(vec3(.018,.048,.116), vec3(.048,.185,.288), lighting);
     vec3 earth = mix(vec3(.05,.16,.23), vec3(.10,.37,.47), lighting);

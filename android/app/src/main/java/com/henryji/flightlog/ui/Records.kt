@@ -294,7 +294,7 @@ fun Settings(store:FlightStore,navigate:(String)->Unit) {
                 }
             }
         }
-        Label("航迹 · Android 3.0.0    记录默认保存在本机",style=MaterialTheme.typography.bodySmall)
+        Label("航迹 · Android 3.0.1    记录默认保存在本机",style=MaterialTheme.typography.bodySmall)
     }
 }
 @Composable

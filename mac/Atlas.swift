@@ -112,7 +112,6 @@ struct Planet: NSViewRepresentable {
     var zoom: ButtonZoom? = nil
     let camera: GlobeCamera
     let radius: CGFloat
-    let moving: Bool
     let light: Bool
     var failed: () -> Void
 
@@ -129,7 +128,7 @@ struct Planet: NSViewRepresentable {
     }
     func updateNSView(_ view: EarthSurface, context: Context) {
         view.daylight = light
-        view.update(camera: camera, radius: radius, interactive: moving)
+        view.update(camera: camera, radius: radius)
         // Submit this drawable in the same transaction as the route canvas.
         // A deferred AppKit display pass can otherwise lag a camera update.
         if zoom != nil, view.window != nil, !view.bounds.isEmpty, view.isPaused {
@@ -306,7 +305,7 @@ struct Atlas: View {
                 let camera = self.camera
                 let r = framing.radius * camera.zoom
                 let model = Projected(tracks, selected: selected, framing: framing, camera: camera)
-                Planet(zoom: zoom, camera: camera, radius: r, moving: moving || zoom.running, light: scheme == .light) {
+                Planet(zoom: zoom, camera: camera, radius: r, light: scheme == .light) {
                     metalFailed = true
                     style = 1
                 }

@@ -1,4 +1,6 @@
-# 航迹 Android 3.0.0
+# 航迹 Android 3.0.1
+
+本次改进离线地球的纹理采样，减少拖动时海岸线的闪烁。
 
 Kotlin、Compose、OpenGL ES 3.0 和 MapLibre Native，最低 Android 10。使用 Android Studio 打开本目录，配置 JDK 17 和 Android SDK 35。保留同仓库的 ios/FlightLog 目录，Gradle 从中读取 Catalog.json、LandMask.png 和应用图标，不打包个人航班。
 
